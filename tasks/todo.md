@@ -208,12 +208,12 @@ parse Cloze AST via `identity.py` FIRST -> run one **single-pass compiled regex*
 3. **Offline HTML Dashboard:** Render self-contained `out/dashboard.html` (zero external network calls) showing subspecialty coverage, quarantine backlog, visual-review queue, clinical conflicts, and card yields. Uses `write_if_changed()` everywhere.
 
 **Acceptance criteria:**
-- [ ] Vault-internal `_transcripts/` & `_synthesis/` mirroring resolves without cross-drive `ValueError`; pruning preserves user-created Obsidian notes; `review/conflicts.md` renders detected cross-lecture clinical conflicts.
-- [ ] NotebookLM excludes unverified visual-review free text and defaults `include_transcripts = false`, splits `> cap` cleanly, prunes stale parts, and `render_dashboard()` produces valid self-contained offline HTML.
+- [x] Vault-internal `_transcripts/` & `_synthesis/` mirroring resolves without cross-drive `ValueError`; pruning preserves user-created Obsidian notes; `review/conflicts.md` renders detected cross-lecture clinical conflicts.
+- [x] NotebookLM excludes unverified visual-review free text and defaults `include_transcripts = false`, splits `> cap` cleanly, prunes stale parts, and `render_dashboard()` produces valid self-contained offline HTML.
 
 **Verification:**
-- [ ] `pytest tests/test_markdown_exporter.py`
-- [ ] `ruff check src/lectura/exporters/markdown.py && mypy src/lectura/exporters/markdown.py`
+- [x] `pytest tests/test_markdown_exporter.py`
+- [x] `ruff check src/lectura/exporters/markdown.py && mypy src/lectura/exporters/markdown.py`
 
 **Dependencies:** Task 4B
 
