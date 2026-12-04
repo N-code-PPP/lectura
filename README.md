@@ -29,7 +29,23 @@ Configure `lectura.toml` to point `workspace.drive_root` to your synced Google D
 
 ---
 
-## Android Termux (Phone-Only, No PC)
+## Android APK (Standalone Native App — Recommended on Phone)
+
+Install **Lectura (`com.lectura.app`, Android 8.0+ / API 26–35)** directly on your Android phone with **zero `INTERNET` permission** and **no Python/Termux needed**:
+
+- **Install on phone:** Download `lectura-android.apk` from [GitHub Releases](https://github.com/N-code-PPP/lectura/releases) or build locally from source with Android SDK 35:
+  ```bash
+  bash android/build_apk.sh   # outputs signed android/build/lectura-android.apk
+  ```
+- **Share Sheet ingest:** Share any YouTube or Google Drive lecture link from YouTube/Drive/Chrome straight into **Lectura** (`ACTION_SEND`).
+- **Offline full compiler in Kotlin/Java core ([`android/`](android/)):**
+  - Generates identical 5-kind SHA-256 GUIDs, single-pass RemNote exports, 6-col Anki CSVs, Obsidian vault notes, word-capped NotebookLM bundles, Clinical Conflicts detection, and offline `dashboard.html` (verified by cross-language parity tests in `tests/test_android_parity.py`).
+  - Bundles all 8 `studio_kit/` files (`lecture-extractor.zip`, `lecture-transcriber.zip`, `neon_schema_inlined.json`, prompts, `DriveAutomation.gs`) inside the APK for 1-tap share or save.
+  - Supports Android **Storage Access Framework (SAF)** folder linking (`Choose Folder`) for two-way sync with **FolderSync / DriveSync / Syncthing / Obsidian Mobile**.
+
+---
+
+## Android Termux (Phone-Only CLI Alternative)
 
 Run the entire Lectura CLI (`sync`, `export`, `report`, `grab`, `next`) directly on Android inside [Termux (F-Droid)](https://f-droid.org/packages/com.termux/):
 

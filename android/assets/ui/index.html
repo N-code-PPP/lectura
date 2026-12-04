@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lectura</title>
+<style>
+:root {
+  --bg: #f8fafc; --surface: #ffffff; --surface2: #f1f5f9;
+  --text: #0f172a; --muted: #475569; --border: #cbd5e1;
+  --primary: #1d4ed8; --primary-fg: #ffffff;
+  --ok: #15803d; --ok-bg: #dcfce7;
+  --warn: #b45309; --warn-bg: #fef3c7;
+  --bad: #b91c1c; --bad-bg: #fee2e2;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1120; --surface: #111827; --surface2: #1e293b;
+    --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+    --primary: #3b82f6; --primary-fg: #ffffff;
+    --ok: #4ade80; --ok-bg: #052e16;
+    --warn: #fbbf24; --warn-bg: #451a03;
+    --bad: #f87171; --bad-bg: #450a0a;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0; font-family: system-ui, -apple-system, Roboto, sans-serif;
+  background: var(--bg); color: var(--text); padding-bottom: 76px; line-height: 1.45;
+}
+header {
+  position: sticky; top: 0; z-index: 20;
+  background: #0f172a; color: #f8fafc;
+  padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+header h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.01em; }
+.hdr-actions { display: flex; gap: 6px; }
+main { padding: 12px; max-width: 780px; margin: 0 auto; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 13px; margin-bottom: 12px;
+}
+.card h2, .card h3 { margin: 0 0 8px 0; font-size: 1rem; }
+.muted { color: var(--muted); font-size: 0.84rem; }
+textarea, input[type="text"], select {
+  width: 100%; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px; font-size: 0.92rem; font-family: inherit;
+}
+textarea { min-height: 110px; resize: vertical; }
+label.row-lbl { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.9rem; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+button {
+  border: 1px solid var(--border); background: var(--surface2); color: var(--text);
+  padding: 8px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
+  cursor: pointer;
+}
+button.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+button.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+button.bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+button.small { padding: 5px 9px; font-size: 0.78rem; border-radius: 8px; }
+.pill {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+  background: var(--surface2); color: var(--muted); border: 1px solid var(--border);
+}
+.pill.VALIDATED, .pill.EXPORTED, .pill.CLEAN { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.pill.PENDING, .pill.TRANSCRIBED { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.pill.REPAIR_NEEDED { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.kpi .val { font-size: 1.4rem; font-weight: 800; color: var(--primary); }
+.kpi .lbl { font-size: 0.78rem; color: var(--muted); }
+nav.bottom {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 62px; z-index: 30;
+  background: var(--surface); border-top: 1px solid var(--border);
+  display: flex; justify-content: space-around; align-items: stretch;
+}
+nav.bottom button {
+  flex: 1; border: none; border-radius: 0; background: transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 0.72rem; color: var(--muted); padding: 4px;
+}
+nav.bottom button.active { color: var(--primary); font-weight: 700; border-top: 2px solid var(--primary); }
+.badge-dot { font-size: 0.7rem; background: var(--bad); color: #fff; border-radius: 99px; padding: 0 5px; margin-left: 3px; }
+#toast {
+  position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+  background: #0f172a; color: #f8fafc; padding: 9px 14px; border-radius: 99px;
+  font-size: 0.84rem; z-index: 50; display: none; max-width: 90%; text-align: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+pre.codebox {
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px; font-size: 0.78rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+}
+.quote-box {
+  margin-top: 6px; padding: 7px 9px; border-left: 3px solid var(--primary);
+  background: var(--surface2); border-radius: 6px; font-size: 0.82rem;
+}
+.hidden { display: none !important; }
+table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Lectura <span style="font-weight:400;font-size:0.78rem;opacity:0.8">Zero-API</span></h1>
+  <div class="hdr-actions">
+    <button class="small" style="background:#1e293b;color:#f8fafc;border-color:#334155" onclick="syncSaf()">Sync SAF</button>
+    <button class="small" style="background:#1e293b;color:#f8fafc;border-color:#334155" onclick="refreshState()">Refresh</button>
+  </div>
+</header>
+
+<main>
+  <!-- TAB 1: QUEUE -->
+  <section id="tab-queue" class="tab-panel active">
+    <div class="card">
+      <h2>Add Lectures (Offline Ingest)</h2>
+      <div class="muted" style="margin-bottom:8px">Paste YouTube / Google Drive URLs, Markdown notes, or share links from YouTube/Drive directly to Lectura.</div>
+      <textarea id="ingestInput" placeholder="https://www.youtube.com/watch?v=...&#10;https://drive.google.com/file/d/.../view"></textarea>
+      <div style="margin-top:8px">
+        <select id="ingestTopic">
+          <option value="">Topic Hint (Auto / General)</option>
+          <option value="stroke_vascular">Stroke &amp; Vascular</option>
+          <option value="epilepsy_eeg">Epilepsy &amp; EEG</option>
+          <option value="movement_disorders">Movement Disorders</option>
+          <option value="neuromuscular_emg">Neuromuscular &amp; EMG</option>
+          <option value="neuroimmunology_ms">Neuroimmunology &amp; MS</option>
+          <option value="neuroinfectious">Neuroinfectious</option>
+          <option value="headache_pain">Headache &amp; Pain</option>
+          <option value="dementia_cognitive">Dementia &amp; Cognitive</option>
+          <option value="neuro_oncology">Neuro-Oncology</option>
+          <option value="neurocritical_care">Neurocritical Care</option>
+          <option value="neuro_ophthalmology">Neuro-Ophthalmology</option>
+          <option value="pediatric_neurology">Pediatric Neurology</option>
+          <option value="neuroanatomy_localization">Neuroanatomy &amp; Localization</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="doIngest()">Add to Queue</button>
+        <button onclick="AndroidBridge.pickFile('ingest')">Pick File / CSV</button>
+        <button onclick="pasteInto('ingestInput')">Paste</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Lecture Queue (<span id="queueCount">0</span>)</h2>
+      <div id="queueList" class="muted">No lectures queued yet.</div>
+    </div>
+  </section>
+
+  <!-- TAB 2: IMPORT -->
+  <section id="tab-import" class="tab-panel">
+    <div class="card">
+      <h2>Import Study Pack / Transcript</h2>
+      <label class="muted" for="impSourceId">Target Lecture (optional auto-detect)</label>
+      <select id="impSourceId" style="margin-top:4px;margin-bottom:8px"></select>
+
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <select id="impEngine">
+          <option value="ai_studio">AI Studio (Neon)</option>
+          <option value="gemini_task">Gemini Task Mode</option>
+          <option value="manual_json">Manual JSON</option>
+        </select>
+      </div>
+      <label class="row-lbl">
+        <input type="checkbox" id="impIsTranscript"> Import as Hydrogen Transcript (_transcript.md)
+      </label>
+      <textarea id="impPayload" placeholder="Paste Schema 1.0 JSON, AI Studio file text, or Hydrogen Markdown..."></textarea>
+      <div class="btn-row">
+        <button class="primary" onclick="doImport()">Validate &amp; Save</button>
+        <button onclick="pasteInto('impPayload')">Paste Clipboard</button>
+        <button onclick="AndroidBridge.pickFile('import_pack')">Pick File</button>
+      </div>
+    </div>
+
+    <div id="repairBox" class="card hidden">
+      <h3 style="color:var(--bad)">Validation Failed — Repair Prompt Ready</h3>
+      <div id="repairErr" class="muted" style="margin-bottom:6px"></div>
+      <pre id="repairPromptText" class="codebox"></pre>
+      <div class="btn-row">
+        <button class="primary" onclick="copyTextEl('repairPromptText')">Copy Repair Prompt</button>
+        <button onclick="openUrl('https://aistudio.google.com')">Open AI Studio</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: REVIEW -->
+  <section id="tab-review" class="tab-panel">
+    <div class="btn-row" style="margin-bottom:10px">
+      <button id="subBtnQuar" class="primary" onclick="setReviewSub('quar')">Quarantine (<span id="qBadge">0</span>)</button>
+      <button id="subBtnConf" onclick="setReviewSub('conf')">Clinical Conflicts (<span id="cBadge">0</span>)</button>
+    </div>
+
+    <div id="reviewQuarPanel"></div>
+    <div id="reviewConfPanel" class="hidden"></div>
+  </section>
+
+  <!-- TAB 4: EXPORT & KIT -->
+  <section id="tab-export" class="tab-panel">
+    <div class="card">
+      <h2>Android Sync Folder (SAF / FolderSync)</h2>
+      <div id="safStatusText" class="muted" style="margin-bottom:8px">Not linked to a shared folder yet.</div>
+      <div class="btn-row">
+        <button class="primary" onclick="AndroidBridge.pickSyncFolder()">Choose Folder</button>
+        <button onclick="syncSaf()">Sync In</button>
+        <button onclick="saveKitToSaf()">Save Studio Kit</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Export Targets (Anki, RemNote, Obsidian, NotebookLM)</h2>
+      <input type="text" id="expTopicFilter" placeholder="Topic filter (e.g. stroke,epilepsy) — blank = all">
+      <label class="row-lbl"><input type="checkbox" id="optProtos" checked> Anki: Include Protocol Cards</label>
+      <label class="row-lbl"><input type="checkbox" id="optLocs"> Anki: Include Localization Cards</label>
+      <label class="row-lbl"><input type="checkbox" id="optRemEcd" checked> RemNote: Include #[[Extra Card Detail]]</label>
+      <label class="row-lbl"><input type="checkbox" id="optRemPerLec"> RemNote: Split per-lecture files</label>
+      <label class="row-lbl"><input type="checkbox" id="optNlmQa"> NotebookLM: Include Vignette Q&amp;As</label>
+      <label class="row-lbl"><input type="checkbox" id="optNlmTx"> NotebookLM: Include Raw Transcripts</label>
+      <div class="btn-row">
+        <button class="primary" onclick="doExportAll()">Export All Now</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Exported Files (<span id="expFilesCount">0</span>)</h3>
+      <div id="exportedFilesList" class="muted">Run Export All to build Anki CSVs, RemNote, Obsidian &amp; NotebookLM files.</div>
+    </div>
+
+    <div class="card">
+      <h3>Gemini App &amp; AI Studio Kit (Bundled Offline)</h3>
+      <div class="muted" style="margin-bottom:6px">Share directly to Gemini/Chrome/Drive or save all files into your SAF folder.</div>
+      <div id="studioKitList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Verified Topic Synthesis</h3>
+      <select id="synthTopic" style="margin-bottom:8px">
+        <option value="stroke_vascular">stroke_vascular</option>
+        <option value="epilepsy_eeg">epilepsy_eeg</option>
+        <option value="movement_disorders">movement_disorders</option>
+        <option value="neuromuscular_emg">neuromuscular_emg</option>
+        <option value="neuroimmunology_ms">neuroimmunology_ms</option>
+        <option value="neurocritical_care">neurocritical_care</option>
+        <option value="general_neurology">general_neurology</option>
+      </select>
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="primary" onclick="copySynthPrompt()">Build &amp; Copy Synth Prompt</button>
+      </div>
+      <textarea id="synthInput" placeholder="Paste master synthesis Markdown from AI Studio Neon here..."></textarea>
+      <div class="btn-row">
+        <button onclick="saveSynthesis()">Save Master Synthesis</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: DASHBOARD -->
+  <section id="tab-dash" class="tab-panel">
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="card">
+      <h2>Subspecialty Coverage</h2>
+      <div id="coverageTable"></div>
+    </div>
+    <div class="card">
+      <h2>Offline HTML Dashboard</h2>
+      <div class="muted">Export once to refresh <code>out/dashboard.html</code>, then share/open in Chrome.</div>
+      <div class="btn-row">
+        <button class="primary" onclick="AndroidBridge.shareFile('out/dashboard.html', 'text/html')">Share / Open dashboard.html</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<nav class="bottom">
+  <button class="active" onclick="showTab('queue', this)">Queue</button>
+  <button onclick="showTab('import', this)">Import</button>
+  <button onclick="showTab('review', this)">Review<span id="navRevDot" class="badge-dot hidden">0</span></button>
+  <button onclick="showTab('export', this)">Export</button>
+  <button onclick="showTab('dash', this)">Stats</button>
+</nav>
+
+<script>
+let STATE = null;
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2800);
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelectorAll('nav.bottom button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
+
+function setReviewSub(kind) {
+  document.getElementById('reviewQuarPanel').classList.toggle('hidden', kind !== 'quar');
+  document.getElementById('reviewConfPanel').classList.toggle('hidden', kind !== 'conf');
+  document.getElementById('subBtnQuar').className = kind === 'quar' ? 'primary' : '';
+  document.getElementById('subBtnConf').className = kind === 'conf' ? 'primary' : '';
+}
+
+function pasteInto(elId) {
+  const res = JSON.parse(AndroidBridge.readClipboard());
+  if (res.ok && res.text) {
+    document.getElementById(elId).value = res.text;
+    toast('Pasted from clipboard');
+  } else {
+    toast('Clipboard is empty');
+  }
+}
+
+function copyTextEl(elId) {
+  const txt = document.getElementById(elId).textContent || '';
+  AndroidBridge.writeClipboard(txt);
+  toast('Copied to clipboard');
+}
+
+function openUrl(url) {
+  AndroidBridge.openExternalUrl(url);
+}
+
+function refreshState() {
+  STATE = JSON.parse(AndroidBridge.getState());
+  renderAll();
+  const saf = JSON.parse(AndroidBridge.getSafStatus());
+  document.getElementById('safStatusText').textContent = saf.linked
+    ? ('Linked folder: ' + saf.folderLabel)
+    : 'Not linked yet (exports save inside app; link a folder to sync with Obsidian/FolderSync).';
+}
+
+function renderAll() {
+  if (!STATE) return;
+  const kpis = STATE.kpis || {};
+  const manifest = STATE.manifest || [];
+  const quars = STATE.quarantineItems || [];
+  const confs = STATE.conflicts || [];
+  const topics = STATE.topics || [];
+  const expFiles = STATE.exportedFiles || [];
+  const kitFiles = STATE.studioKitFiles || [];
+
+  // Queue
+  document.getElementById('queueCount').textContent = String(manifest.length);
+  const qEl = document.getElementById('queueList');
+  if (manifest.length === 0) {
+    qEl.innerHTML = '<div class="muted">No lectures queued yet. Share a YouTube or Google Drive link to Lectura or paste URLs above.</div>';
+  } else {
+    qEl.innerHTML = manifest.map(m => {
+      const title = esc(m.label || m.source_filename || m.source_id);
+      const urlBtn = m.canonical_url ? `<button class="small" onclick="openUrl('${esc(m.canonical_url)}')">Open Link</button>` : '';
+      return `<div class="card" style="margin-bottom:8px;padding:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <strong>#${m.playlist_index} ${title}</strong>
+          <span class="pill ${esc(m.status)}">${esc(m.status)}</span>
+        </div>
+        <div class="muted" style="margin-top:3px"><code>${esc(m.source_id)}</code> • ${esc(m.source_kind)} • ${esc(m.section_tag || 'general')}</div>
+        <div class="btn-row">
+          <button class="small primary" onclick="copyStub('${esc(m.source_id)}')">Copy Prompt</button>
+          <button class="small" onclick="openImportFor('${esc(m.source_id)}')">Import JSON</button>
+          ${urlBtn}
+          <button class="small" onclick="openUrl('https://aistudio.google.com')">AI Studio</button>
+          <button class="small bad" onclick="delEntry('${esc(m.source_id)}')">Del</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Import target dropdown
+  const impSel = document.getElementById('impSourceId');
+  const prevVal = impSel.value;
+  impSel.innerHTML = '<option value="">(Auto-detect from JSON)</option>' +
+    manifest.map(m => `<option value="${esc(m.source_id)}">${esc(m.source_id)} — ${esc(m.label || m.status)}</option>`).join('');
+  if (prevVal) impSel.value = prevVal;
+
+  // Review badges
+  document.getElementById('qBadge').textContent = String(quars.length);
+  document.getElementById('cBadge').textContent = String(confs.length);
+  const revTotal = quars.length + confs.length;
+  const dot = document.getElementById('navRevDot');
+  dot.textContent = String(revTotal);
+  dot.classList.toggle('hidden', revTotal === 0);
+
+  // Quarantine cards
+  const rqEl = document.getElementById('reviewQuarPanel');
+  if (quars.length === 0) {
+    rqEl.innerHTML = '<div class="card muted">All validated items are clean or already reviewed!</div>';
+  } else {
+    rqEl.innerHTML = quars.map(q => {
+      const reasons = (q.reasons || []).map(r => `<span class="pill REPAIR_NEEDED">${esc(r)}</span>`).join(' ');
+      return `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="pill">${esc(q.itemKind)} • ${esc(q.guid)}</span>
+          <span class="muted">${esc(q.timestamp)}</span>
+        </div>
+        <div class="muted" style="margin-top:4px">${esc(q.lectureTitle)} (<code>${esc(q.sourceId)}</code>)</div>
+        <div style="margin-top:6px;font-weight:600">${esc(q.preview)}</div>
+        <div class="quote-box"><strong>Quote:</strong> ${esc(q.quote || '(missing)')}</div>
+        <div style="margin-top:6px">${reasons}</div>
+        <div id="ovr-${esc(q.guid)}" class="hidden" style="margin-top:8px">
+          <input type="text" id="ovrTxt-${esc(q.guid)}" placeholder="Override text / fixed {{1::cloze}} / answer">
+          <input type="text" id="ovrExt-${esc(q.guid)}" placeholder="Optional extra detail override" style="margin-top:6px">
+          <div class="btn-row"><button class="ok small" onclick="decide('${esc(q.guid)}','approved',true)">Save Override &amp; Approve</button></div>
+        </div>
+        <div class="btn-row">
+          <button class="ok small" onclick="decide('${esc(q.guid)}','approved',false)">Approve</button>
+          <button class="bad small" onclick="decide('${esc(q.guid)}','rejected',false)">Reject</button>
+          <button class="small" onclick="document.getElementById('ovr-${esc(q.guid)}').classList.toggle('hidden')">Fix / Override</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Conflicts
+  const rcEl = document.getElementById('reviewConfPanel');
+  if (confs.length === 0) {
+    rcEl.innerHTML = '<div class="card muted">No cross-lecture clinical conflicts detected.</div>';
+  } else {
+    rcEl.innerHTML = confs.map(c => {
+      const vals = (c.distinctValues || []).map(v => `<span class="pill REPAIR_NEEDED">${esc(v)}</span>`).join(' ');
+      const cits = (c.citations || []).map(cit =>
+        `<div class="quote-box"><strong>${esc(cit.lectureTitle)}</strong> (<code>${esc(cit.sourceId)}</code> @ ${esc(cit.timestamp)}): <b>${esc(cit.valueText)}</b><br>${esc(cit.contextQuote)}</div>`
+      ).join('');
+      return `<div class="card">
+        <h3>${esc(c.entityKey)} <span class="pill">${esc(c.topicBucket)}</span></h3>
+        <div style="margin:6px 0">${vals}</div>
+        ${cits}
+      </div>`;
+    }).join('');
+  }
+
+  // Exported files
+  document.getElementById('expFilesCount').textContent = String(expFiles.length);
+  const efEl = document.getElementById('exportedFilesList');
+  efEl.innerHTML = expFiles.length === 0
+    ? '<div class="muted">No exported files yet.</div>'
+    : expFiles.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)">
+        <code style="font-size:0.78rem;overflow:hidden;text-overflow:ellipsis">${esc(p)}</code>
+        <button class="small" onclick="AndroidBridge.shareFile('${esc(p)}', '')">Share</button>
+      </div>`).join('');
+
+  // Studio Kit
+  document.getElementById('studioKitList').innerHTML = kitFiles.map(k =>
+    `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)">
+      <code style="font-size:0.8rem">${esc(k)}</code>
+      <button class="small" onclick="AndroidBridge.shareFile('studio_kit/${esc(k)}', '')">Share</button>
+    </div>`
+  ).join('');
+
+  // Dashboard
+  document.getElementById('kpiGrid').innerHTML = [
+    [kpis.validatedLectures + '/' + kpis.totalLectures, 'Validated Lectures'],
+    [kpis.cleanCards || 0, 'Clean Cards'],
+    [kpis.quarantinedItems || 0, 'Quarantined'],
+    [kpis.conflicts || 0, 'Clinical Conflicts'],
+    [(kpis.pendingLectures || 0) + ' / ' + (kpis.repairLectures || 0), 'Pending / Repair']
+  ].map(([v, l]) => `<div class="kpi"><div class="val">${esc(v)}</div><div class="lbl">${esc(l)}</div></div>`).join('');
+
+  document.getElementById('coverageTable').innerHTML = topics.length === 0
+    ? '<div class="muted">No validated topics yet.</div>'
+    : `<table><thead><tr><th>Topic</th><th>Lec</th><th>Clean</th><th>Quar</th></tr></thead><tbody>` +
+      topics.map(t => `<tr><td><code>${esc(t.topic)}</code></td><td>${t.lectures}</td><td>${t.cleanCards}</td><td>${t.quarantined}</td></tr>`).join('') +
+      '</tbody></table>';
+}
+
+function doIngest() {
+  const txt = document.getElementById('ingestInput').value;
+  const topic = document.getElementById('ingestTopic').value;
+  const res = JSON.parse(AndroidBridge.ingestText(txt, topic));
+  if (res.ok) {
+    document.getElementById('ingestInput').value = '';
+    toast('Added ' + (res.added || []).length + ', updated ' + (res.updated || []).length);
+    refreshState();
+  } else {
+    toast('Error: ' + res.error);
+  }
+}
+
+function copyStub(sid) {
+  const res = JSON.parse(AndroidBridge.buildPromptStub(sid));
+  if (res.ok && res.prompt) {
+    AndroidBridge.writeClipboard(res.prompt);
+    toast('Copied metadata prompt for ' + sid);
+  }
+}
+
+function openImportFor(sid) {
+  document.getElementById('impSourceId').value = sid;
+  showTab('import', document.querySelectorAll('nav.bottom button')[1]);
+}
+
+function delEntry(sid) {
+  AndroidBridge.deleteEntry(sid);
+  toast('Removed ' + sid);
+  refreshState();
+}
+
+function doImport() {
+  const sid = document.getElementById('impSourceId').value;
+  const engineTag = document.getElementById('impEngine').value;
+  const raw = document.getElementById('impPayload').value;
+  const isTx = document.getElementById('impIsTranscript').checked;
+
+  if (isTx) {
+    if (!sid) { toast('Select Target Lecture for transcript import'); return; }
+    const res = JSON.parse(AndroidBridge.importTranscript(sid, raw));
+    if (res.ok) {
+      document.getElementById('impPayload').value = '';
+      toast('Saved transcript for ' + sid);
+      refreshState();
+    } else {
+      toast('Error: ' + res.error);
+    }
+    return;
+  }
+
+  const res = JSON.parse(AndroidBridge.importPack(raw, sid, engineTag));
+  if (res.ok) {
+    document.getElementById('repairBox').classList.add('hidden');
+    document.getElementById('impPayload').value = '';
+    toast('Validated ' + res.sourceId + ' (' + res.quarantineCount + ' quarantined)');
+    refreshState();
+  } else {
+    document.getElementById('repairBox').classList.remove('hidden');
+    document.getElementById('repairErr').textContent = res.error || 'Validation failed';
+    document.getElementById('repairPromptText').textContent = res.repairPrompt || '';
+    toast('Validation failed — Repair prompt ready');
+    refreshState();
+  }
+}
+
+function decide(guid, decision, withOverride) {
+  const ovrTxt = withOverride ? document.getElementById('ovrTxt-' + guid).value : '';
+  const ovrExt = withOverride ? document.getElementById('ovrExt-' + guid).value : '';
+  const res = JSON.parse(AndroidBridge.approveItem(guid, decision, ovrTxt, ovrExt));
+  if (res.ok) {
+    toast(decision.toUpperCase() + ' ' + guid);
+    refreshState();
+  } else {
+    toast(res.error || 'Failed updating item');
+  }
+}
+
+function syncSaf() {
+  const res = JSON.parse(AndroidBridge.syncSafFolder());
+  if (res.ok) {
+    toast(`SAF sync: +${res.queueAdded} queue, +${res.packsImported} packs, +${res.approvalsFolded} approvals`);
+    refreshState();
+  } else {
+    toast(res.error || 'SAF sync unavailable');
+  }
+}
+
+function saveKitToSaf() {
+  const res = JSON.parse(AndroidBridge.exportStudioKitToSaf());
+  if (res.ok) toast('Saved Studio Kit + Exports to SAF folder (' + res.mirrored + ' files)');
+  else toast(res.error || 'Select a folder first');
+}
+
+function doExportAll() {
+  const opts = {
+    topicFilter: document.getElementById('expTopicFilter').value,
+    includeProtocolCards: document.getElementById('optProtos').checked,
+    includeLocalizationCards: document.getElementById('optLocs').checked,
+    remnoteUseEcd: document.getElementById('optRemEcd').checked,
+    remnotePerLecture: document.getElementById('optRemPerLec').checked,
+    notebooklmIncludeQa: document.getElementById('optNlmQa').checked,
+    notebooklmIncludeTranscripts: document.getElementById('optNlmTx').checked
+  };
+  const res = JSON.parse(AndroidBridge.exportAll(JSON.stringify(opts)));
+  if (res.ok) {
+    toast(`Exported ${res.lectureCount} lecture(s), ${res.ankiClean} clean Anki, ${res.conflicts} conflicts`);
+    refreshState();
+  } else {
+    toast('Export error: ' + res.error);
+  }
+}
+
+function copySynthPrompt() {
+  const topic = document.getElementById('synthTopic').value;
+  const res = JSON.parse(AndroidBridge.buildSynthPrompt(topic));
+  if (res.ok) {
+    AndroidBridge.writeClipboard(res.prompt);
+    toast('Copied synthesis prompt for ' + topic);
+  }
+}
+
+function saveSynthesis() {
+  const topic = document.getElementById('synthTopic').value;
+  const md = document.getElementById('synthInput').value;
+  const res = JSON.parse(AndroidBridge.saveMasterSynthesis(topic, md));
+  if (res.ok) {
+    document.getElementById('synthInput').value = '';
+    toast('Saved master synthesis for ' + topic);
+    refreshState();
+  } else {
+    toast('Error: ' + res.error);
+  }
+}
+
+window.onLecturaShareReceived = function(payloadJson) {
+  const res = JSON.parse(payloadJson);
+  toast('Shared link ingested: +' + (res.added || []).length + ' lecture(s)');
+  refreshState();
+};
+
+window.onLecturaFolderLinked = function() {
+  toast('Android sync folder linked!');
+  refreshState();
+};
+
+window.onLecturaFilePicked = function(payloadJson) {
+  const obj = JSON.parse(payloadJson);
+  if (obj.mode === 'ingest') {
+    document.getElementById('ingestInput').value = obj.content || '';
+    toast('Loaded file into queue ingest box');
+  } else {
+    document.getElementById('impPayload').value = obj.content || '';
+    showTab('import', document.querySelectorAll('nav.bottom button')[1]);
+    toast('Loaded file into import box');
+  }
+};
+
+document.addEventListener('DOMContentLoaded', refreshState);
+</script>
+</body>
+</html>

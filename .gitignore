@@ -30,3 +30,9 @@ lectura.toml
 Thumbs.db
 .vscode/
 .idea/
+
+# Android APK build outputs & local signing keys
+android/build/
+*.jks
+*.keystore
+
