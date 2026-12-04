@@ -112,20 +112,45 @@ public final class CoreParityTests {
                     + "\"cloze_items\":[{\"cloze_text\":\"Dose is {{1::tenecteplase 0.25 mg/kg}}.\",\"extra_detail\":\"Max 25 mg\",\"evidence_quote\":\"Tenecteplase 0.25 mg/kg bolus\",\"source_modality\":\"narration\",\"timestamp\":\"03:00\",\"linked_visual_timestamp\":\"\",\"tags\":[\"lectura_guid::spoof\",\"needs_review\",\"stroke\"],\"confidence\":\"needs_verify\"}],"
                     + "\"vignette_qas\":[]"
                     + "}";
+            assertEq(Integer.valueOf(0), Integer.valueOf(eng.countValidatedForTopic("stroke")), "0 validated before import");
+            Map<String, Object> badRes = eng.importPack("{broken json", "yt_JavaTest001", "ai_studio");
+            assertEq(Boolean.FALSE, badRes.get("success"), "Invalid JSON rejected");
+            String savedRp = eng.readRepairPrompt("yt_JavaTest001");
+            assertTrue(!savedRp.isEmpty() && savedRp.contains("yt_JavaTest001"), "readRepairPrompt returns saved prompt");
+
             Map<String, Object> impRes = eng.importPack(packJson, "yt_JavaTest001", "ai_studio");
             assertEq(Boolean.TRUE, impRes.get("success"), "Import pack success");
             assertEq(1, impRes.get("quarantineCount"), "Quarantine count");
+            assertEq(Integer.valueOf(1), Integer.valueOf(eng.countValidatedForTopic("stroke")), "1 validated after import");
 
             String snapStr = eng.getStateSnapshotJson();
             Map<String, Object> snap = MiniJson.parseObject(snapStr);
             List<?> qItems = MiniJson.asList(snap.get("quarantineItems"));
             assertEq(1, qItems.size(), "1 quarantine item in snapshot");
+            Map<String, Object> kpis = MiniJson.asMap(snap.get("kpis"));
+            assertTrue(kpis != null && kpis.containsKey("visualReviewLectures"), "kpis contains visualReviewLectures");
+            List<?> vrEmpty = MiniJson.asList(snap.get("visualReviewQueue"));
+            assertTrue(vrEmpty != null && vrEmpty.isEmpty(), "visualReviewQueue initially empty");
+
             String guid = MiniJson.asString(MiniJson.asMap(qItems.get(0)).get("guid"), "");
             eng.applyApproval(guid, "approved", "", "");
 
             Models.ExportOptions opts = new Models.ExportOptions();
             Map<String, Object> expRes = eng.exportAll(opts);
             assertEq(Integer.valueOf(2), expRes.get("ankiClean"), "1 approved cloze + 1 protocol = 2 clean cards");
+
+            String vrPackJson = packJson
+                    .replace("yt_JavaTest001", "yt_JavaTest002")
+                    .replace("\"needs_visual_review\":false", "\"needs_visual_review\":true")
+                    .replace("\"visual_review_reason\":\"\"", "\"visual_review_reason\":\"Blurry MRI at 03:00\"");
+            Map<String, Object> vrImp = eng.importPack(vrPackJson, "", "ai_studio");
+            assertEq(Boolean.TRUE, vrImp.get("success"), "Visual review pack imported");
+            Map<String, Object> snap2 = MiniJson.parseObject(eng.getStateSnapshotJson());
+            Map<String, Object> kpis2 = MiniJson.asMap(snap2.get("kpis"));
+            assertEq(Long.valueOf(1L), Long.valueOf(((Number) kpis2.get("visualReviewLectures")).longValue()), "visualReviewLectures == 1");
+            List<?> vrList = MiniJson.asList(snap2.get("visualReviewQueue"));
+            assertEq(1, vrList.size(), "visualReviewQueue size == 1");
+            assertEq("yt_JavaTest002", MiniJson.asString(MiniJson.asMap(vrList.get(0)).get("sourceId"), ""), "visualReviewQueue sourceId");
         } finally {
             deleteRec(tmpRoot);
         }

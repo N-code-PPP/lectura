@@ -6,7 +6,9 @@ import csv
 import io
 import json
 import pathlib
+import re
 import subprocess
+import tempfile
 
 from lectura.cache import CacheStore, ManifestStore
 from lectura.config import LecturaConfig, resolve_workspace_paths
@@ -209,3 +211,42 @@ def test_java_core_unit_tests_and_python_parity(tmp_path: pathlib.Path) -> None:
     rem_stroke = java_out["remnote"]["stroke_vascular.md"]
     assert "{{tenecteplase 0.25 mg/kg}}{({1:1000 check = 1})}" in rem_stroke
     assert "==" not in rem_stroke
+
+
+def test_android_ui_static_and_bridge_integrity() -> None:
+    repo_root = pathlib.Path(__file__).resolve().parents[1]
+    ui_html = (repo_root / "android" / "assets" / "ui" / "index.html").read_text(encoding="utf-8")
+    bridge_java = (
+        repo_root / "android" / "src" / "com" / "lectura" / "app" / "LecturaBridge.java"
+    ).read_text(encoding="utf-8")
+
+    # 1. JS syntax check via Node
+    script_match = re.search(r"<script>(.*?)</script>", ui_html, re.DOTALL)
+    assert script_match is not None
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+        tf.write(script_match.group(1))
+        tmp_js = pathlib.Path(tf.name)
+    try:
+        node_res = subprocess.run(
+            ["node", "--check", str(tmp_js)], capture_output=True, text=True, check=False
+        )
+        assert node_res.returncode == 0, node_res.stderr + node_res.stdout
+    finally:
+        tmp_js.unlink(missing_ok=True)
+
+    # 2. Exact 1-to-1 @JavascriptInterface <-> UI AndroidBridge call parity
+    exposed = set(re.findall(r"@JavascriptInterface\s+public\s+\S+\s+(\w+)\s*\(", bridge_java))
+    called = set(re.findall(r"AndroidBridge\.(\w+)\s*\(", ui_html))
+    assert exposed == called, (
+        f"missing={sorted(called - exposed)} unused={sorted(exposed - called)}"
+    )
+
+    # 3. Security, accessibility, and GUI regression invariants
+    assert not re.search(r'onclick="[^"]*\$\{esc\(', ui_html)
+    assert "user-scalable=no" not in ui_html
+    assert "viewport-fit=cover" in ui_html
+    for elem_id in ("confirmModal", "visualReviewTable", "safWarningsBox"):
+        assert f'id="{elem_id}"' in ui_html
+
+    for topic in LecturaConfig().taxonomy.default_buckets:
+        assert topic in ui_html, f"Missing subspecialty topic in Android UI: {topic}"

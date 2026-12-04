@@ -3,12 +3,19 @@ package com.lectura.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.AssetManager;
+import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
 
 import com.lectura.core.MiniJson;
 import com.lectura.core.WorkspaceEngine;
@@ -39,8 +46,94 @@ public final class MainActivity extends Activity {
         engine = new WorkspaceEngine(getFilesDir());
         unpackStudioKitAssets();
 
+        final boolean isNight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+
+        final LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(isNight ? 0xFF0B1120 : 0xFFF8FAFC);
+
+        final View statusBarScrim = new View(this);
+        statusBarScrim.setBackgroundColor(0xFF0F172A);
+        root.addView(statusBarScrim, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+
         webView = new WebView(this);
-        setContentView(webView);
+        root.addView(webView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
+
+        final View navBarScrim = new View(this);
+        navBarScrim.setBackgroundColor(isNight ? 0xFF111827 : 0xFFFFFFFF);
+        root.addView(navBarScrim, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                final int top;
+                final int left;
+                final int right;
+                final int bottom;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets bars = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                    top = bars.top;
+                    left = bars.left;
+                    right = bars.right;
+                    bottom = Math.max(bars.bottom, ime.bottom);
+                } else {
+                    int[] legacy = readLegacyInsets(insets);
+                    left = legacy[0];
+                    top = legacy[1];
+                    right = legacy[2];
+                    bottom = legacy[3];
+                }
+
+                boolean changed = false;
+                LinearLayout.LayoutParams topLp = (LinearLayout.LayoutParams) statusBarScrim.getLayoutParams();
+                if (topLp.height != top) {
+                    topLp.height = top;
+                    statusBarScrim.setLayoutParams(topLp);
+                    changed = true;
+                }
+                LinearLayout.LayoutParams botLp = (LinearLayout.LayoutParams) navBarScrim.getLayoutParams();
+                if (botLp.height != bottom) {
+                    botLp.height = bottom;
+                    navBarScrim.setLayoutParams(botLp);
+                    changed = true;
+                }
+                LinearLayout.LayoutParams webLp = (LinearLayout.LayoutParams) webView.getLayoutParams();
+                if (webLp.leftMargin != left || webLp.rightMargin != right) {
+                    webLp.leftMargin = left;
+                    webLp.rightMargin = right;
+                    webView.setLayoutParams(webLp);
+                    changed = true;
+                }
+                if (changed) {
+                    root.requestLayout();
+                }
+
+                if (Build.VERSION.SDK_INT >= 30) {
+                    return WindowInsets.CONSUMED;
+                }
+                return consumeLegacyInsets(insets);
+            }
+        });
+
+        setContentView(root);
+        root.requestApplyInsets();
+
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController ctrl = getWindow().getInsetsController();
+            if (ctrl != null) {
+                ctrl.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+                if (isNight) {
+                    ctrl.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                } else {
+                    ctrl.setSystemBarsAppearance(
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                }
+            }
+        }
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -74,6 +167,21 @@ public final class MainActivity extends Activity {
         String html = readAssetUtf8("ui/index.html");
         webView.loadDataWithBaseURL("https://lectura.local/", html, "text/html", "UTF-8", null);
         handleShareIntent(getIntent());
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int[] readLegacyInsets(WindowInsets insets) {
+        return new int[]{
+                insets.getSystemWindowInsetLeft(),
+                insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(),
+                insets.getSystemWindowInsetBottom()
+        };
+    }
+
+    @SuppressWarnings("deprecation")
+    private static WindowInsets consumeLegacyInsets(WindowInsets insets) {
+        return insets.consumeSystemWindowInsets();
     }
 
     @Override

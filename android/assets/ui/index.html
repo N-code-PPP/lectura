@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lectura</title>
 <style>
 :root {
@@ -59,6 +59,7 @@ button {
   padding: 8px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
   cursor: pointer;
 }
+button:disabled { opacity: 0.6; cursor: wait; }
 button.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
 button.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 button.bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
@@ -101,9 +102,38 @@ pre.codebox {
   margin-top: 6px; padding: 7px 9px; border-left: 3px solid var(--primary);
   background: var(--surface2); border-radius: 6px; font-size: 0.82rem;
 }
+.err-box {
+  margin-top: 6px; padding: 7px 9px; border-left: 3px solid var(--bad);
+  background: var(--bad-bg); color: var(--bad); border-radius: 6px; font-size: 0.8rem;
+  word-break: break-word;
+}
+.warn-box {
+  border-left: 4px solid var(--warn);
+}
+.warn-list {
+  margin: 6px 0 0 18px; padding: 0; font-size: 0.82rem; color: var(--text);
+}
+.file-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border);
+}
+.file-row code {
+  flex: 1; min-width: 0; font-size: 0.78rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.file-row button { flex-shrink: 0; }
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 60;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-card {
+  width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+}
+.modal-card h3 { margin: 0 0 8px 0; font-size: 1rem; }
 .hidden { display: none !important; }
 table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
 </style>
 </head>
 <body>
@@ -111,7 +141,7 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
 <header>
   <h1>Lectura <span style="font-weight:400;font-size:0.78rem;opacity:0.8">Zero-API</span></h1>
   <div class="hdr-actions">
-    <button class="small" style="background:#1e293b;color:#f8fafc;border-color:#334155" onclick="syncSaf()">Sync SAF</button>
+    <button id="btnHdrSyncSaf" class="small" style="background:#1e293b;color:#f8fafc;border-color:#334155" onclick="syncSaf(this)">Sync SAF</button>
     <button class="small" style="background:#1e293b;color:#f8fafc;border-color:#334155" onclick="refreshState()">Refresh</button>
   </div>
 </header>
@@ -124,22 +154,7 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
       <div class="muted" style="margin-bottom:8px">Paste YouTube / Google Drive URLs, Markdown notes, or share links from YouTube/Drive directly to Lectura.</div>
       <textarea id="ingestInput" placeholder="https://www.youtube.com/watch?v=...&#10;https://drive.google.com/file/d/.../view"></textarea>
       <div style="margin-top:8px">
-        <select id="ingestTopic">
-          <option value="">Topic Hint (Auto / General)</option>
-          <option value="stroke_vascular">Stroke &amp; Vascular</option>
-          <option value="epilepsy_eeg">Epilepsy &amp; EEG</option>
-          <option value="movement_disorders">Movement Disorders</option>
-          <option value="neuromuscular_emg">Neuromuscular &amp; EMG</option>
-          <option value="neuroimmunology_ms">Neuroimmunology &amp; MS</option>
-          <option value="neuroinfectious">Neuroinfectious</option>
-          <option value="headache_pain">Headache &amp; Pain</option>
-          <option value="dementia_cognitive">Dementia &amp; Cognitive</option>
-          <option value="neuro_oncology">Neuro-Oncology</option>
-          <option value="neurocritical_care">Neurocritical Care</option>
-          <option value="neuro_ophthalmology">Neuro-Ophthalmology</option>
-          <option value="pediatric_neurology">Pediatric Neurology</option>
-          <option value="neuroanatomy_localization">Neuroanatomy &amp; Localization</option>
-        </select>
+        <select id="ingestTopic"></select>
       </div>
       <div class="btn-row">
         <button class="primary" onclick="doIngest()">Add to Queue</button>
@@ -208,9 +223,17 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
       <div id="safStatusText" class="muted" style="margin-bottom:8px">Not linked to a shared folder yet.</div>
       <div class="btn-row">
         <button class="primary" onclick="AndroidBridge.pickSyncFolder()">Choose Folder</button>
-        <button onclick="syncSaf()">Sync In</button>
-        <button onclick="saveKitToSaf()">Save Studio Kit</button>
+        <button id="btnTabSyncSaf" onclick="syncSaf(this)">Sync In</button>
+        <button id="btnSaveKit" onclick="saveKitToSaf(this)">Save Studio Kit</button>
       </div>
+    </div>
+
+    <div id="safWarningsBox" class="card warn-box hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h3 style="color:var(--warn);margin:0">Sync Warnings (<span id="safWarningsCount">0</span>)</h3>
+        <button class="small" onclick="dismissSafWarnings()">Dismiss</button>
+      </div>
+      <ul id="safWarningsList" class="warn-list"></ul>
     </div>
 
     <div class="card">
@@ -223,7 +246,7 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
       <label class="row-lbl"><input type="checkbox" id="optNlmQa"> NotebookLM: Include Vignette Q&amp;As</label>
       <label class="row-lbl"><input type="checkbox" id="optNlmTx"> NotebookLM: Include Raw Transcripts</label>
       <div class="btn-row">
-        <button class="primary" onclick="doExportAll()">Export All Now</button>
+        <button id="btnExportAll" class="primary" onclick="doExportAll(this)">Export All Now</button>
       </div>
     </div>
 
@@ -240,15 +263,7 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
 
     <div class="card">
       <h3>Verified Topic Synthesis</h3>
-      <select id="synthTopic" style="margin-bottom:8px">
-        <option value="stroke_vascular">stroke_vascular</option>
-        <option value="epilepsy_eeg">epilepsy_eeg</option>
-        <option value="movement_disorders">movement_disorders</option>
-        <option value="neuromuscular_emg">neuromuscular_emg</option>
-        <option value="neuroimmunology_ms">neuroimmunology_ms</option>
-        <option value="neurocritical_care">neurocritical_care</option>
-        <option value="general_neurology">general_neurology</option>
-      </select>
+      <select id="synthTopic" style="margin-bottom:8px"></select>
       <div class="btn-row" style="margin-bottom:8px">
         <button class="primary" onclick="copySynthPrompt()">Build &amp; Copy Synth Prompt</button>
       </div>
@@ -267,14 +282,29 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
       <div id="coverageTable"></div>
     </div>
     <div class="card">
+      <h2>Visual Review Queue</h2>
+      <div id="visualReviewTable"></div>
+    </div>
+    <div class="card">
       <h2>Offline HTML Dashboard</h2>
       <div class="muted">Export once to refresh <code>out/dashboard.html</code>, then share/open in Chrome.</div>
       <div class="btn-row">
-        <button class="primary" onclick="AndroidBridge.shareFile('out/dashboard.html', 'text/html')">Share / Open dashboard.html</button>
+        <button class="primary" onclick="shareRelFile('out/dashboard.html', 'text/html')">Share / Open dashboard.html</button>
       </div>
     </div>
   </section>
 </main>
+
+<div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal-card">
+    <h3 id="confirmTitle">Remove Lecture?</h3>
+    <div id="confirmMessage" class="muted" style="margin-bottom:12px"></div>
+    <div class="btn-row" style="justify-content:flex-end">
+      <button id="confirmCancelBtn">Cancel</button>
+      <button id="confirmOkBtn" class="bad">Delete</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast"></div>
 
@@ -288,6 +318,26 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
 
 <script>
 let STATE = null;
+let pendingDeleteSid = '';
+
+const DEFAULT_TOPICS = [
+  ['stroke_vascular', 'Stroke & Vascular'],
+  ['epilepsy_eeg', 'Epilepsy & EEG'],
+  ['movement_disorders', 'Movement Disorders'],
+  ['neuromuscular_emg', 'Neuromuscular & EMG'],
+  ['neuroimmunology_ms', 'Neuroimmunology & MS'],
+  ['neuroinfectious', 'Neuroinfectious'],
+  ['headache_pain', 'Headache & Pain'],
+  ['dementia_cognitive', 'Dementia & Cognitive'],
+  ['neuro_oncology', 'Neuro-Oncology'],
+  ['neurocritical_care', 'Neurocritical Care'],
+  ['neuro_ophthalmology', 'Neuro-Ophthalmology'],
+  ['pediatric_neurology', 'Pediatric Neurology'],
+  ['neuroanatomy_localization', 'Neuroanatomy & Localization'],
+  ['general_neurology', 'General Neurology']
+];
+
+const EXPORT_OPTS_KEY = 'lectura_export_opts_v1';
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -317,6 +367,25 @@ function setReviewSub(kind) {
   document.getElementById('subBtnConf').className = kind === 'conf' ? 'primary' : '';
 }
 
+function runBusy(btn, busyLabel, fn) {
+  if (btn && btn.disabled) return;
+  const origText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = busyLabel;
+  }
+  setTimeout(() => {
+    try {
+      fn();
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+  }, 20);
+}
+
 function pasteInto(elId) {
   const res = JSON.parse(AndroidBridge.readClipboard());
   if (res.ok && res.text) {
@@ -333,8 +402,103 @@ function copyTextEl(elId) {
   toast('Copied to clipboard');
 }
 
+function shareRelFile(relPath, mime) {
+  const res = JSON.parse(AndroidBridge.shareFile(relPath, mime || ''));
+  if (!res.ok) toast(res.error || 'Unable to share file');
+}
+
 function openUrl(url) {
-  AndroidBridge.openExternalUrl(url);
+  const res = JSON.parse(AndroidBridge.openExternalUrl(url));
+  if (!res.ok) toast(res.error || 'Unable to open link');
+}
+
+function populateTopicSelects(extraTopicSlugs) {
+  const ingestSel = document.getElementById('ingestTopic');
+  if (ingestSel.options.length === 0) {
+    ingestSel.innerHTML = '<option value="">Topic Hint (Auto / General)</option>' +
+      DEFAULT_TOPICS.map(([slug, label]) => `<option value="${esc(slug)}">${esc(label)}</option>`).join('');
+  }
+
+  const synthSel = document.getElementById('synthTopic');
+  const prevSynth = synthSel.value;
+  const known = new Set(DEFAULT_TOPICS.map(t => t[0]));
+  const options = DEFAULT_TOPICS.map(([slug, label]) => [slug, `${slug} (${label})`]);
+  (extraTopicSlugs || []).forEach(slug => {
+    if (slug && !known.has(slug)) {
+      known.add(slug);
+      options.push([slug, slug]);
+    }
+  });
+  synthSel.innerHTML = options.map(([slug, text]) => `<option value="${esc(slug)}">${esc(text)}</option>`).join('');
+  if (prevSynth && known.has(prevSynth)) synthSel.value = prevSynth;
+}
+
+function saveExportOptions() {
+  try {
+    const data = {
+      topicFilter: document.getElementById('expTopicFilter').value,
+      optProtos: document.getElementById('optProtos').checked,
+      optLocs: document.getElementById('optLocs').checked,
+      optRemEcd: document.getElementById('optRemEcd').checked,
+      optRemPerLec: document.getElementById('optRemPerLec').checked,
+      optNlmQa: document.getElementById('optNlmQa').checked,
+      optNlmTx: document.getElementById('optNlmTx').checked
+    };
+    localStorage.setItem(EXPORT_OPTS_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function restoreExportOptions() {
+  try {
+    const raw = localStorage.getItem(EXPORT_OPTS_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (typeof d.topicFilter === 'string') document.getElementById('expTopicFilter').value = d.topicFilter;
+    ['optProtos', 'optLocs', 'optRemEcd', 'optRemPerLec', 'optNlmQa', 'optNlmTx'].forEach(id => {
+      if (typeof d[id] === 'boolean') document.getElementById(id).checked = d[id];
+    });
+  } catch (e) {}
+}
+
+function showSafWarnings(warnings) {
+  const box = document.getElementById('safWarningsBox');
+  const cnt = document.getElementById('safWarningsCount');
+  const list = document.getElementById('safWarningsList');
+  const arr = warnings || [];
+  if (arr.length === 0) {
+    box.classList.add('hidden');
+    list.innerHTML = '';
+    cnt.textContent = '0';
+    return;
+  }
+  cnt.textContent = String(arr.length);
+  list.innerHTML = arr.map(w => `<li>${esc(w)}</li>`).join('');
+  box.classList.remove('hidden');
+}
+
+function dismissSafWarnings() {
+  document.getElementById('safWarningsBox').classList.add('hidden');
+}
+
+function openDeleteModal(sid, title) {
+  pendingDeleteSid = sid;
+  document.getElementById('confirmMessage').textContent =
+    `Remove "${title}" (${sid}) and its cached study pack/quarantine checklist from this device?`;
+  document.getElementById('confirmModal').classList.remove('hidden');
+}
+
+function closeDeleteModal() {
+  pendingDeleteSid = '';
+  document.getElementById('confirmModal').classList.add('hidden');
+}
+
+function confirmDelete() {
+  if (!pendingDeleteSid) { closeDeleteModal(); return; }
+  const sid = pendingDeleteSid;
+  closeDeleteModal();
+  AndroidBridge.deleteEntry(sid);
+  toast('Removed ' + sid);
+  refreshState();
 }
 
 function refreshState() {
@@ -352,9 +516,12 @@ function renderAll() {
   const manifest = STATE.manifest || [];
   const quars = STATE.quarantineItems || [];
   const confs = STATE.conflicts || [];
+  const visualQueue = STATE.visualReviewQueue || [];
   const topics = STATE.topics || [];
   const expFiles = STATE.exportedFiles || [];
   const kitFiles = STATE.studioKitFiles || [];
+
+  populateTopicSelects(topics.map(t => t.topic));
 
   // Queue
   document.getElementById('queueCount').textContent = String(manifest.length);
@@ -363,20 +530,29 @@ function renderAll() {
     qEl.innerHTML = '<div class="muted">No lectures queued yet. Share a YouTube or Google Drive link to Lectura or paste URLs above.</div>';
   } else {
     qEl.innerHTML = manifest.map(m => {
-      const title = esc(m.label || m.source_filename || m.source_id);
-      const urlBtn = m.canonical_url ? `<button class="small" onclick="openUrl('${esc(m.canonical_url)}')">Open Link</button>` : '';
+      const title = m.label || m.source_filename || m.source_id;
+      const vrPill = m.needs_visual_review ? ' <span class="pill PENDING">VISUAL REVIEW</span>' : '';
+      const vrNote = m.needs_visual_review && m.visual_review_reason
+        ? `<div class="muted" style="margin-top:4px">Visual review: ${esc(m.visual_review_reason)}</div>` : '';
+      const errBlock = m.status === 'REPAIR_NEEDED' && m.error
+        ? `<div class="err-box">${esc(m.error)}</div>` : '';
+      const repairBtn = m.status === 'REPAIR_NEEDED'
+        ? `<button class="small bad" data-action="copy-repair" data-sid="${esc(m.source_id)}">Copy Repair Prompt</button>` : '';
+      const urlBtn = m.canonical_url
+        ? `<button class="small" data-action="open-url" data-url="${esc(m.canonical_url)}">Open Link</button>` : '';
       return `<div class="card" style="margin-bottom:8px;padding:10px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <strong>#${m.playlist_index} ${title}</strong>
-          <span class="pill ${esc(m.status)}">${esc(m.status)}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <strong>#${m.playlist_index} ${esc(title)}</strong>
+          <span><span class="pill ${esc(m.status)}">${esc(m.status)}</span>${vrPill}</span>
         </div>
         <div class="muted" style="margin-top:3px"><code>${esc(m.source_id)}</code> • ${esc(m.source_kind)} • ${esc(m.section_tag || 'general')}</div>
+        ${vrNote}${errBlock}
         <div class="btn-row">
-          <button class="small primary" onclick="copyStub('${esc(m.source_id)}')">Copy Prompt</button>
-          <button class="small" onclick="openImportFor('${esc(m.source_id)}')">Import JSON</button>
-          ${urlBtn}
-          <button class="small" onclick="openUrl('https://aistudio.google.com')">AI Studio</button>
-          <button class="small bad" onclick="delEntry('${esc(m.source_id)}')">Del</button>
+          <button class="small primary" data-action="copy-stub" data-sid="${esc(m.source_id)}">Copy Prompt</button>
+          <button class="small" data-action="open-import" data-sid="${esc(m.source_id)}">Import JSON</button>
+          ${repairBtn}${urlBtn}
+          <button class="small" data-action="open-url" data-url="https://aistudio.google.com">AI Studio</button>
+          <button class="small bad" data-action="delete-entry" data-sid="${esc(m.source_id)}" data-title="${esc(title)}">Del</button>
         </div>
       </div>`;
     }).join('');
@@ -416,12 +592,12 @@ function renderAll() {
         <div id="ovr-${esc(q.guid)}" class="hidden" style="margin-top:8px">
           <input type="text" id="ovrTxt-${esc(q.guid)}" placeholder="Override text / fixed {{1::cloze}} / answer">
           <input type="text" id="ovrExt-${esc(q.guid)}" placeholder="Optional extra detail override" style="margin-top:6px">
-          <div class="btn-row"><button class="ok small" onclick="decide('${esc(q.guid)}','approved',true)">Save Override &amp; Approve</button></div>
+          <div class="btn-row"><button class="ok small" data-action="save-override" data-guid="${esc(q.guid)}">Save Override &amp; Approve</button></div>
         </div>
         <div class="btn-row">
-          <button class="ok small" onclick="decide('${esc(q.guid)}','approved',false)">Approve</button>
-          <button class="bad small" onclick="decide('${esc(q.guid)}','rejected',false)">Reject</button>
-          <button class="small" onclick="document.getElementById('ovr-${esc(q.guid)}').classList.toggle('hidden')">Fix / Override</button>
+          <button class="ok small" data-action="approve" data-guid="${esc(q.guid)}">Approve</button>
+          <button class="bad small" data-action="reject" data-guid="${esc(q.guid)}">Reject</button>
+          <button class="small" data-action="toggle-override" data-guid="${esc(q.guid)}">Fix / Override</button>
         </div>
       </div>`;
     }).join('');
@@ -450,25 +626,26 @@ function renderAll() {
   const efEl = document.getElementById('exportedFilesList');
   efEl.innerHTML = expFiles.length === 0
     ? '<div class="muted">No exported files yet.</div>'
-    : expFiles.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)">
-        <code style="font-size:0.78rem;overflow:hidden;text-overflow:ellipsis">${esc(p)}</code>
-        <button class="small" onclick="AndroidBridge.shareFile('${esc(p)}', '')">Share</button>
+    : expFiles.map(p => `<div class="file-row">
+        <code>${esc(p)}</code>
+        <button class="small" data-action="share" data-path="${esc(p)}" data-mime="">Share</button>
       </div>`).join('');
 
   // Studio Kit
   document.getElementById('studioKitList').innerHTML = kitFiles.map(k =>
-    `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)">
-      <code style="font-size:0.8rem">${esc(k)}</code>
-      <button class="small" onclick="AndroidBridge.shareFile('studio_kit/${esc(k)}', '')">Share</button>
+    `<div class="file-row">
+      <code>${esc(k)}</code>
+      <button class="small" data-action="share" data-path="studio_kit/${esc(k)}" data-mime="">Share</button>
     </div>`
   ).join('');
 
   // Dashboard
   document.getElementById('kpiGrid').innerHTML = [
-    [kpis.validatedLectures + '/' + kpis.totalLectures, 'Validated Lectures'],
+    [(kpis.validatedLectures || 0) + '/' + (kpis.totalLectures || 0), 'Validated Lectures'],
     [kpis.cleanCards || 0, 'Clean Cards'],
     [kpis.quarantinedItems || 0, 'Quarantined'],
     [kpis.conflicts || 0, 'Clinical Conflicts'],
+    [kpis.visualReviewLectures || 0, 'Visual Review'],
     [(kpis.pendingLectures || 0) + ' / ' + (kpis.repairLectures || 0), 'Pending / Repair']
   ].map(([v, l]) => `<div class="kpi"><div class="val">${esc(v)}</div><div class="lbl">${esc(l)}</div></div>`).join('');
 
@@ -476,6 +653,12 @@ function renderAll() {
     ? '<div class="muted">No validated topics yet.</div>'
     : `<table><thead><tr><th>Topic</th><th>Lec</th><th>Clean</th><th>Quar</th></tr></thead><tbody>` +
       topics.map(t => `<tr><td><code>${esc(t.topic)}</code></td><td>${t.lectures}</td><td>${t.cleanCards}</td><td>${t.quarantined}</td></tr>`).join('') +
+      '</tbody></table>';
+
+  document.getElementById('visualReviewTable').innerHTML = visualQueue.length === 0
+    ? '<div class="muted">No visual reviews pending.</div>'
+    : `<table><thead><tr><th>Source ID</th><th>Title</th><th>Topic</th><th>Reason</th></tr></thead><tbody>` +
+      visualQueue.map(v => `<tr><td><code>${esc(v.sourceId)}</code></td><td>${esc(v.title)}</td><td><code>${esc(v.topicBucket)}</code></td><td>${esc(v.reason)}</td></tr>`).join('') +
       '</tbody></table>';
 }
 
@@ -497,18 +680,24 @@ function copyStub(sid) {
   if (res.ok && res.prompt) {
     AndroidBridge.writeClipboard(res.prompt);
     toast('Copied metadata prompt for ' + sid);
+  } else {
+    toast(res.error || 'No metadata prompt available');
+  }
+}
+
+function copyRepairPromptFor(sid) {
+  const res = JSON.parse(AndroidBridge.getRepairPrompt(sid));
+  if (res.ok && res.prompt) {
+    AndroidBridge.writeClipboard(res.prompt);
+    toast('Copied repair prompt for ' + sid);
+  } else {
+    toast(res.error || 'No repair prompt found');
   }
 }
 
 function openImportFor(sid) {
   document.getElementById('impSourceId').value = sid;
   showTab('import', document.querySelectorAll('nav.bottom button')[1]);
-}
-
-function delEntry(sid) {
-  AndroidBridge.deleteEntry(sid);
-  toast('Removed ' + sid);
-  refreshState();
 }
 
 function doImport() {
@@ -557,48 +746,62 @@ function decide(guid, decision, withOverride) {
   }
 }
 
-function syncSaf() {
-  const res = JSON.parse(AndroidBridge.syncSafFolder());
-  if (res.ok) {
-    toast(`SAF sync: +${res.queueAdded} queue, +${res.packsImported} packs, +${res.approvalsFolded} approvals`);
-    refreshState();
-  } else {
-    toast(res.error || 'SAF sync unavailable');
-  }
+function syncSaf(btn) {
+  runBusy(btn, 'Syncing...', () => {
+    const res = JSON.parse(AndroidBridge.syncSafFolder());
+    if (res.ok) {
+      showSafWarnings(res.warnings || []);
+      toast(`SAF sync: +${res.queueAdded} queue, +${res.packsImported} packs, +${res.transcriptsImported || 0} tx, +${res.approvalsFolded} approvals`);
+      refreshState();
+    } else {
+      toast(res.error || 'SAF sync unavailable');
+    }
+  });
 }
 
-function saveKitToSaf() {
-  const res = JSON.parse(AndroidBridge.exportStudioKitToSaf());
-  if (res.ok) toast('Saved Studio Kit + Exports to SAF folder (' + res.mirrored + ' files)');
-  else toast(res.error || 'Select a folder first');
+function saveKitToSaf(btn) {
+  runBusy(btn, 'Saving...', () => {
+    const res = JSON.parse(AndroidBridge.exportStudioKitToSaf());
+    if (res.ok) toast('Saved Studio Kit + Exports to SAF folder (' + res.mirrored + ' files)');
+    else toast(res.error || 'Select a folder first');
+  });
 }
 
-function doExportAll() {
-  const opts = {
-    topicFilter: document.getElementById('expTopicFilter').value,
-    includeProtocolCards: document.getElementById('optProtos').checked,
-    includeLocalizationCards: document.getElementById('optLocs').checked,
-    remnoteUseEcd: document.getElementById('optRemEcd').checked,
-    remnotePerLecture: document.getElementById('optRemPerLec').checked,
-    notebooklmIncludeQa: document.getElementById('optNlmQa').checked,
-    notebooklmIncludeTranscripts: document.getElementById('optNlmTx').checked
-  };
-  const res = JSON.parse(AndroidBridge.exportAll(JSON.stringify(opts)));
-  if (res.ok) {
-    toast(`Exported ${res.lectureCount} lecture(s), ${res.ankiClean} clean Anki, ${res.conflicts} conflicts`);
-    refreshState();
-  } else {
-    toast('Export error: ' + res.error);
-  }
+function doExportAll(btn) {
+  saveExportOptions();
+  runBusy(btn, 'Exporting...', () => {
+    const opts = {
+      topicFilter: document.getElementById('expTopicFilter').value,
+      includeProtocolCards: document.getElementById('optProtos').checked,
+      includeLocalizationCards: document.getElementById('optLocs').checked,
+      remnoteUseEcd: document.getElementById('optRemEcd').checked,
+      remnotePerLecture: document.getElementById('optRemPerLec').checked,
+      notebooklmIncludeQa: document.getElementById('optNlmQa').checked,
+      notebooklmIncludeTranscripts: document.getElementById('optNlmTx').checked
+    };
+    const res = JSON.parse(AndroidBridge.exportAll(JSON.stringify(opts)));
+    if (res.ok) {
+      toast(`Exported ${res.lectureCount} lecture(s), ${res.ankiClean} clean Anki, ${res.conflicts} conflicts`);
+      refreshState();
+    } else {
+      toast('Export error: ' + res.error);
+    }
+  });
 }
 
 function copySynthPrompt() {
   const topic = document.getElementById('synthTopic').value;
   const res = JSON.parse(AndroidBridge.buildSynthPrompt(topic));
-  if (res.ok) {
-    AndroidBridge.writeClipboard(res.prompt);
-    toast('Copied synthesis prompt for ' + topic);
+  if (!res.ok) {
+    toast('Error: ' + (res.error || 'Failed building synthesis prompt'));
+    return;
   }
+  if (res.hasLectures === false) {
+    toast('No validated lectures for ' + topic + ' yet');
+    return;
+  }
+  AndroidBridge.writeClipboard(res.prompt || '');
+  toast('Copied synthesis prompt for ' + topic);
 }
 
 function saveSynthesis() {
@@ -616,7 +819,14 @@ function saveSynthesis() {
 
 window.onLecturaShareReceived = function(payloadJson) {
   const res = JSON.parse(payloadJson);
-  toast('Shared link ingested: +' + (res.added || []).length + ' lecture(s)');
+  const addedCount = (res.added || []).length;
+  const updCount = (res.updated || []).length;
+  if (addedCount === 0 && updCount === 0) {
+    toast('Shared text had no new YouTube/Drive links');
+  } else {
+    toast(`Shared link ingested: +${addedCount} added, ${updCount} updated`);
+    showTab('queue', document.querySelectorAll('nav.bottom button')[0]);
+  }
   refreshState();
 };
 
@@ -637,7 +847,56 @@ window.onLecturaFilePicked = function(payloadJson) {
   }
 };
 
-document.addEventListener('DOMContentLoaded', refreshState);
+document.addEventListener('DOMContentLoaded', () => {
+  populateTopicSelects([]);
+  restoreExportOptions();
+
+  ['expTopicFilter', 'optProtos', 'optLocs', 'optRemEcd', 'optRemPerLec', 'optNlmQa', 'optNlmTx'].forEach(id => {
+    document.getElementById(id).addEventListener('change', saveExportOptions);
+  });
+
+  document.getElementById('queueList').addEventListener('click', ev => {
+    const btn = ev.target.closest('button[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === 'copy-stub') copyStub(btn.dataset.sid || '');
+    else if (action === 'open-import') openImportFor(btn.dataset.sid || '');
+    else if (action === 'copy-repair') copyRepairPromptFor(btn.dataset.sid || '');
+    else if (action === 'open-url') openUrl(btn.dataset.url || '');
+    else if (action === 'delete-entry') openDeleteModal(btn.dataset.sid || '', btn.dataset.title || '');
+  });
+
+  document.getElementById('reviewQuarPanel').addEventListener('click', ev => {
+    const btn = ev.target.closest('button[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const guid = btn.dataset.guid || '';
+    if (action === 'approve') decide(guid, 'approved', false);
+    else if (action === 'reject') decide(guid, 'rejected', false);
+    else if (action === 'toggle-override') document.getElementById('ovr-' + guid).classList.toggle('hidden');
+    else if (action === 'save-override') decide(guid, 'approved', true);
+  });
+
+  document.getElementById('exportedFilesList').addEventListener('click', ev => {
+    const btn = ev.target.closest('button[data-action="share"]');
+    if (!btn) return;
+    shareRelFile(btn.dataset.path || '', btn.dataset.mime || '');
+  });
+
+  document.getElementById('studioKitList').addEventListener('click', ev => {
+    const btn = ev.target.closest('button[data-action="share"]');
+    if (!btn) return;
+    shareRelFile(btn.dataset.path || '', btn.dataset.mime || '');
+  });
+
+  document.getElementById('confirmCancelBtn').addEventListener('click', closeDeleteModal);
+  document.getElementById('confirmOkBtn').addEventListener('click', confirmDelete);
+  document.getElementById('confirmModal').addEventListener('click', ev => {
+    if (ev.target.id === 'confirmModal') closeDeleteModal();
+  });
+
+  refreshState();
+});
 </script>
 </body>
 </html>

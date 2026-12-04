@@ -650,7 +650,8 @@ public final class WorkspaceEngine {
             boolean hadBroken = foundReasons.contains("broken_cloze_syntax");
             String prevOverride = existing == null ? "" : existing.overrideText.trim();
             if (hadBroken && cleanOverride.isEmpty() && prevOverride.isEmpty()) {
-                throw new IllegalArgumentException("Broken cloze syntax requires valid --override-text before approving");
+                throw new IllegalArgumentException(
+                        "Broken cloze syntax requires a valid fix/override before approving (tap Fix / Override or pass --override-text).");
             }
             if (!cleanOverride.isEmpty()) {
                 List<Identity.ClozeNode> nodes = Identity.parseClozeAst(cleanOverride, true);
@@ -841,6 +842,28 @@ public final class WorkspaceEngine {
                 + "url: " + target.canonicalUrl + "\n";
     }
 
+    public synchronized String readRepairPrompt(String sourceId) {
+        try {
+            Identity.validateSourceId(sourceId);
+        } catch (IllegalArgumentException ex) {
+            return "";
+        }
+        File f = new File(outDir, "review/_repair/" + sourceId + "_repair.txt");
+        if (!f.isFile()) {
+            return "";
+        }
+        try {
+            return readUtf8(f);
+        } catch (IOException ex) {
+            return "";
+        }
+    }
+
+    public synchronized int countValidatedForTopic(String topic) {
+        String resolved = Validator.resolveTopicBucket(topic, "");
+        return buildDataset(resolved).lectures.size();
+    }
+
     public synchronized String buildSynthPrompt(String topic) {
         String resolved = Validator.resolveTopicBucket(topic, "");
         return MarkdownExporter.buildSynthesisPrompt(buildDataset(resolved), resolved);
@@ -926,17 +949,28 @@ public final class WorkspaceEngine {
 
         Map<String, int[]> topicMap = new TreeMap<>();
         int totalCleanCards = 0;
+        List<Object> visualReviewList = new ArrayList<>();
         for (Models.ResolvedLecture lec : ds.lectures) {
             int[] st = topicMap.computeIfAbsent(lec.topicBucket, k -> new int[3]);
             st[0]++;
             int clean = 0;
-            for (Models.ResolvedCloze c : lec.clozes) if (!c.isDuplicate && (!"needs_verify".equals(c.confidence))) clean++;
-            for (Models.ResolvedVignette v : lec.vignettes) if (!v.isDuplicate && (!"needs_verify".equals(v.confidence))) clean++;
-            for (Models.ResolvedProtocol p : lec.protocols) if (!p.isDuplicate && (!"needs_verify".equals(p.confidence))) clean++;
-            for (Models.ResolvedLocalization l : lec.localizations) if (!l.isDuplicate && (!"needs_verify".equals(l.confidence))) clean++;
+            for (Models.ResolvedCloze c : lec.clozes) if (!c.isDuplicate && ("high".equals(c.confidence) || c.isApprovedOverride)) clean++;
+            for (Models.ResolvedVignette v : lec.vignettes) if (!v.isDuplicate && ("high".equals(v.confidence) || v.isApprovedOverride)) clean++;
+            for (Models.ResolvedProtocol p : lec.protocols) if (!p.isDuplicate && ("high".equals(p.confidence) || p.isApprovedOverride)) clean++;
+            for (Models.ResolvedLocalization l : lec.localizations) if (!l.isDuplicate && ("high".equals(l.confidence) || l.isApprovedOverride)) clean++;
             st[1] += clean;
             st[2] += lec.pendingQuarantineCount;
             totalCleanCards += clean;
+
+            if (lec.freeTextGated) {
+                Map<String, Object> vm = new LinkedHashMap<>();
+                vm.put("sourceId", lec.entry.sourceId);
+                vm.put("title", !lec.pack.title.isEmpty() ? lec.pack.title : lec.entry.sourceId);
+                vm.put("topicBucket", lec.topicBucket);
+                vm.put("reason", !lec.pack.visualReviewReason.isEmpty()
+                        ? lec.pack.visualReviewReason : "Visual review pending");
+                visualReviewList.add(vm);
+            }
         }
         List<Object> topicsList = new ArrayList<>();
         for (Map.Entry<String, int[]> te : topicMap.entrySet()) {
@@ -967,12 +1001,14 @@ public final class WorkspaceEngine {
         kpis.put("cleanCards", Integer.valueOf(totalCleanCards));
         kpis.put("quarantinedItems", Integer.valueOf(quarantineList.size()));
         kpis.put("conflicts", Integer.valueOf(conflictList.size()));
+        kpis.put("visualReviewLectures", Integer.valueOf(visualReviewList.size()));
 
         Map<String, Object> snap = new LinkedHashMap<>();
         snap.put("kpis", kpis);
         snap.put("manifest", manifestList);
         snap.put("quarantineItems", quarantineList);
         snap.put("conflicts", conflictList);
+        snap.put("visualReviewQueue", visualReviewList);
         snap.put("topics", topicsList);
         snap.put("exportedFiles", exportedFiles);
         snap.put("studioKitFiles", kitFiles);

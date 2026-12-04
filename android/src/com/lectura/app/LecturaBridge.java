@@ -1,18 +1,24 @@
 package com.lectura.app;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
+import android.widget.Toast;
 
 import com.lectura.core.MiniJson;
 import com.lectura.core.Models;
 import com.lectura.core.WorkspaceEngine;
 
+import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** WebView @JavascriptInterface exposing Lectura WorkspaceEngine and Android OS integrations. */
 public final class LecturaBridge {
@@ -155,11 +161,29 @@ public final class LecturaBridge {
     }
 
     @JavascriptInterface
+    public String getRepairPrompt(String sourceId) {
+        try {
+            String prompt = engine.readRepairPrompt(sourceId);
+            if (prompt.isEmpty()) {
+                return errJson("No saved repair prompt found for " + sourceId);
+            }
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("ok", Boolean.TRUE);
+            res.put("prompt", prompt);
+            return MiniJson.stringify(res, false);
+        } catch (Exception ex) {
+            return errJson(ex.getMessage());
+        }
+    }
+
+    @JavascriptInterface
     public String buildSynthPrompt(String topic) {
         try {
             String prompt = engine.buildSynthPrompt(topic);
+            boolean hasLectures = engine.countValidatedForTopic(topic) > 0;
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("ok", Boolean.TRUE);
+            res.put("hasLectures", Boolean.valueOf(hasLectures));
             res.put("prompt", prompt);
             return MiniJson.stringify(res, false);
         } catch (Exception ex) {
@@ -194,31 +218,27 @@ public final class LecturaBridge {
     @JavascriptInterface
     public String readClipboard() {
         try {
-            final String[] holder = new String[]{""};
-            final Object lock = new Object();
+            final AtomicReference<String> holder = new AtomicReference<>("");
+            final CountDownLatch latch = new CountDownLatch(1);
             activity.runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    synchronized (lock) {
-                        try {
-                            ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-                            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
-                                    && cm.getPrimaryClip().getItemCount() > 0) {
-                                CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(activity);
-                                holder[0] = cs == null ? "" : cs.toString();
-                            }
-                        } finally {
-                            lock.notifyAll();
+                    try {
+                        ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
+                                && cm.getPrimaryClip().getItemCount() > 0) {
+                            CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(activity);
+                            holder.set(cs == null ? "" : cs.toString());
                         }
+                    } finally {
+                        latch.countDown();
                     }
                 }
             });
-            synchronized (lock) {
-                lock.wait(1500);
-            }
+            latch.await(1500, TimeUnit.MILLISECONDS);
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("ok", Boolean.TRUE);
-            res.put("text", holder[0]);
+            res.put("text", holder.get());
             return MiniJson.stringify(res, false);
         } catch (Exception ex) {
             return errJson(ex.getMessage());
@@ -266,34 +286,73 @@ public final class LecturaBridge {
     }
 
     @JavascriptInterface
-    public void shareFile(final String relativePath, final String mimeType) {
-        activity.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                Uri uri = LecturaFileProvider.uriForRelativePath(relativePath);
-                String mime = (mimeType == null || mimeType.isEmpty())
-                        ? SafSyncHelper.mimeForName(relativePath) : mimeType;
-                Intent share = new Intent(Intent.ACTION_SEND);
-                share.setType(mime);
-                share.putExtra(Intent.EXTRA_STREAM, uri);
-                share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                activity.startActivity(Intent.createChooser(share, "Share " + relativePath));
+    public String shareFile(final String relativePath, final String mimeType) {
+        try {
+            String clean = relativePath == null ? "" : relativePath.trim();
+            while (clean.startsWith("/")) {
+                clean = clean.substring(1);
             }
-        });
+            if (clean.isEmpty() || clean.contains("..")) {
+                return errJson("Invalid file path.");
+            }
+            File target = new File(engine.rootDir, clean).getCanonicalFile();
+            String tp = target.getCanonicalPath();
+            String outPrefix = engine.outDir.getCanonicalPath() + File.separator;
+            String kitPrefix = engine.studioKitDir.getCanonicalPath() + File.separator;
+            if (!tp.startsWith(outPrefix) && !tp.startsWith(kitPrefix)) {
+                return errJson("Access denied outside export and studio_kit folders.");
+            }
+            if (!target.isFile()) {
+                return errJson(clean.startsWith("out/")
+                        ? "File not generated yet. Run Export All first."
+                        : "File not found: " + clean);
+            }
+            final String cleanRel = clean;
+            final String fileName = target.getName();
+            final String mime = (mimeType == null || mimeType.isEmpty())
+                    ? SafSyncHelper.mimeForName(cleanRel) : mimeType;
+            activity.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Uri uri = LecturaFileProvider.uriForRelativePath(cleanRel);
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType(mime);
+                    share.putExtra(Intent.EXTRA_STREAM, uri);
+                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try {
+                        activity.startActivity(Intent.createChooser(share, "Share " + fileName));
+                    } catch (ActivityNotFoundException | SecurityException ex) {
+                        Toast.makeText(activity, "No app available to share " + fileName, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("ok", Boolean.TRUE);
+            return MiniJson.stringify(res, false);
+        } catch (Exception ex) {
+            return errJson(ex.getMessage());
+        }
     }
 
     @JavascriptInterface
-    public void openExternalUrl(final String url) {
+    public String openExternalUrl(final String url) {
         if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
-            return;
+            return errJson("Invalid URL");
         }
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                activity.startActivity(view);
+                try {
+                    Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    activity.startActivity(view);
+                } catch (ActivityNotFoundException ex) {
+                    Toast.makeText(activity, "No browser app installed to open URL", Toast.LENGTH_SHORT).show();
+                }
             }
         });
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("ok", Boolean.TRUE);
+        return MiniJson.stringify(res, false);
     }
 
     private static String errJson(String msg) {
