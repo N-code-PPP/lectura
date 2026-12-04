@@ -26,13 +26,13 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
    `CacheEnvelope`, `SessionState`, `AnkiOutboxEntry`/`AnkiOutboxState`).
 
 **Acceptance criteria:**
-- [ ] Loading `lectura.toml.example` into `LecturaConfig` passes 1:1 across all 6 sections and 35 keys; absent config returns valid defaults; unknown key, invalid bounds, or non-loopback `ankiconnect_url` raises `ValidationError`.
-- [ ] Automated `$ref`-dereferencing test proves `LectureStudyPack.model_json_schema()` and `inlined_study_pack_json_schema()` have zero `anyOf`/`oneOf`/`minItems`/`maxItems`, 100% required fields, object depth `<= 2`, and zero `$defs`/`$ref`/`"const"`/`title`/`default` in the inlined schema.
+- [x] Loading `lectura.toml.example` into `LecturaConfig` passes 1:1 across all 6 sections and 35 keys; absent config returns valid defaults; unknown key, invalid bounds, or non-loopback `ankiconnect_url` raises `ValidationError`.
+- [x] Automated `$ref`-dereferencing test proves `LectureStudyPack.model_json_schema()` and `inlined_study_pack_json_schema()` have zero `anyOf`/`oneOf`/`minItems`/`maxItems`, 100% required fields, object depth `<= 2`, and zero `$defs`/`$ref`/`"const"`/`title`/`default` in the inlined schema.
 
 **Verification:**
-- [ ] `pip install -e ".[dev]"`
-- [ ] `pytest tests/test_config_and_schemas.py`
-- [ ] `ruff check src/lectura tests && mypy src/lectura`
+- [x] `pip install -e ".[dev]"`
+- [x] `pytest tests/test_config_and_schemas.py`
+- [x] `ruff check src/lectura tests && mypy src/lectura`
 
 **Dependencies:** None
 
