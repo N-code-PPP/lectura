@@ -188,12 +188,12 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 parse Cloze AST via `identity.py` FIRST -> run one **single-pass compiled regex** covering ALL official RemNote delimiters (including `;;>1.`, `:>>1.`, `::>1.`, `::<1.`, `;;>A)`, `::A)`, `;;;`, `:::`, `;>`, `==`, `>>`, `<<`, `<>`, `>-`, `::`, `;;`, stray `{{`/`}}`) with non-recombining ASCII tokens and newline flattening across ALL exported text fields -> omit `{({})}` when hint empty -> emit `>>>`, `>>1.`, `>>`, `>-` / `>-1.` multi-line quarantine, Lecture 2 dup refs, honoring `--topic`, `--per-lecture`, `--no-remnote-ecd`.
 
 **Acceptance criteria:**
-- [ ] `{{1::1:1000 epinephrine::CPP == MAP - ICP}}` renders `{{1:1000 epinephrine}}{({CPP = MAP - ICP})}`, empty hint omits `{({})}`, ALL prose/extra/protocol delimiters neutralize in one idempotent pass (`sanitize(sanitize(x)) == sanitize(x)`), and quarantined multi-line protocols use `>-1.`.
-- [ ] Supports `>>>`, `>>1.`, `>>`, Lecture 2 `>-` dup refs, `google_drive_audio` links, and `--topic` filtering.
+- [x] `{{1::1:1000 epinephrine::CPP == MAP - ICP}}` renders `{{1:1000 epinephrine}}{({CPP = MAP - ICP})}`, empty hint omits `{({})}`, ALL prose/extra/protocol delimiters neutralize in one idempotent pass (`sanitize(sanitize(x)) == sanitize(x)`), and quarantined multi-line protocols use `>-1.`.
+- [x] Supports `>>>`, `>>1.`, `>>`, Lecture 2 `>-` dup refs, `google_drive_audio` links, and `--topic` filtering.
 
 **Verification:**
-- [ ] `pytest tests/test_remnote_exporter.py`
-- [ ] `ruff check src/lectura/exporters/remnote.py && mypy src/lectura/exporters/remnote.py`
+- [x] `pytest tests/test_remnote_exporter.py`
+- [x] `ruff check src/lectura/exporters/remnote.py && mypy src/lectura/exporters/remnote.py`
 
 **Dependencies:** Task 4B
 
