@@ -494,9 +494,13 @@ def build_export_dataset(
     approvals = ApprovalsStore(paths.state_dir).load()
     cache_store = CacheStore(paths.cache_dir)
 
-    resolved_filter = ""
+    allowed_topics: set[str] = set()
     if topic_filter.strip():
-        resolved_filter, _ = resolve_topic_bucket(topic_filter.strip(), "", config)
+        for raw_topic in topic_filter.split(","):
+            tok = raw_topic.strip()
+            if tok:
+                resolved_tok, _ = resolve_topic_bucket(tok, "", config)
+                allowed_topics.add(resolved_tok)
 
     rejected_anchors: set[tuple[ItemKind, str]] = {
         (rec.item_kind, rec.anchor_key) for rec in approvals.values() if rec.decision == "rejected"
@@ -533,7 +537,7 @@ def build_export_dataset(
 
         pack = env.pack
         topic, _ = resolve_topic_bucket(pack.topic_bucket, entry.section_tag, config)
-        if resolved_filter and topic != resolved_filter:
+        if allowed_topics and topic not in allowed_topics:
             continue
 
         guid_idx = assign_lecture_guids(pack)

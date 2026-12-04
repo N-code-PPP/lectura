@@ -1,0 +1,138 @@
+# Lectura
+
+**Zero-Gemini-API local-first lecture study compiler for Windows 11 and Android.**
+
+Lectura turns neurology and medical residency lectures (YouTube URLs, Google Drive videos, Google Drive audio recordings, and local media) into grounded **Schema `1.0`** structured study packs extracted manually or via Google AI Studio (**Neon** / **Hydrogen**) and Gemini App **Task Mode** Skills — with zero Gemini API keys or paid API calls in Python.
+
+From one immutable local cache, Lectura compiles synchronized, citation-linked study outputs across:
+- **Anki Desktop & AnkiDroid** (headerless 6-column CSVs + batched loopback **AnkiConnect v6** upsert with offline `state/anki_pending.json` outbox and automatic `_Quarantine` routing)
+- **RemNote** (single-pass full-delimiter sanitizer + Cloze AST formatter supporting `>>1.`, `>-1.`, `>>>`, `>> `, duplicate `>-` references, and `#[[Extra Card Detail]]`)
+- **Obsidian Desktop & Mobile** (vault-internal `_transcripts/` and `_synthesis/` mirrors for cross-drive & Android safety, `yaml.safe_dump()` managed pruning, `_index.md` MOC, and `review/conflicts.md` clinical conflict detector)
+- **NotebookLM** (`<= 400k`-word curated topic bundles defaulting to `include_transcripts = false`, withholding unverified visual-review free text, plus `prompts.md`)
+- **Offline HTML Dashboard** (`out/dashboard.html`, zero external network/CDN calls)
+
+---
+
+## Quickstart
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+
+cp lectura.toml.example lectura.toml
+lectura init-studio
+lectura doctor --no-ankiconnect
+```
+
+Configure `lectura.toml` to point `workspace.drive_root` to your synced Google Drive folder (for example `G:/My Drive/Lectura` on Windows), `workspace.ai_studio_dir` to your synced `Google AI Studio` folder, and `workspace.obsidian_vault_dir` to your Obsidian vault.
+
+---
+
+## Zero-API Multi-Device Workflow (Windows 11 + Android)
+
+### 1. Ingest Sources & Generate Kit (`init-studio`, `ingest`)
+- Run `lectura init-studio` to build ready-to-upload artifacts in `out/studio_kit/`:
+  - `lecture-extractor.zip` & `lecture-transcriber.zip` (upload to Gemini App **Skills**)
+  - `daily_task_prompt.txt` (mobile Task Mode runner prompt)
+  - `aistudio_neon_system.md`, `aistudio_hydrogen_system.md`, `aistudio_synthesis_system.md`
+  - `neon_schema_inlined.json` (`$defs`/`$ref`/`const`-free Schema `1.0` JSON for AI Studio Structured Output)
+  - `DriveAutomation.gs` (Google Apps Script for Drive queue scanning & Doc conversion)
+- Register lectures offline via Markdown notes, `queue.csv`, positional URLs (`--section-tag stroke`), stdin, or local media files:
+  ```bash
+  lectura ingest "https://www.youtube.com/watch?v=..." --section-tag stroke
+  lectura ingest --input lectures.md --expand-playlists
+  ```
+
+### 2. Google Drive Automation (`DriveAutomation.gs`)
+Deploy `out/studio_kit/DriveAutomation.gs` in Google Apps Script attached to your Lectura Drive folder:
+- Scans Drive video (`<= 2 GB`) and Drive audio (`<= 2 GB`, up to 3h supported cleanly in Task Mode) folders into `queue.csv` using Advanced Drive API `videoMediaMetadata.durationMillis`.
+- Routes Drive videos **> 58 min** (`> 3480s`) directly to Google AI Studio (`NEEDS_AI_STUDIO`) while keeping Drive audio **<= 3h** and shorter videos on Task Mode.
+- Converts Google Doc shortcuts saved into `inbox/` or `transcripts/` into plain `.txt` / `.md` without colliding with `notebooklm_docs/`.
+- Mirrors NotebookLM bundles into `notebooklm_docs/` Google Docs (`notebooklm.mirror_to_google_docs = true`).
+
+### 3. Extract via AI Studio or Gemini App Task Mode (`next`, `grab`, `sync`, `watch`)
+- **Automated / Drive Sync:** Save raw JSON packs as `{source_id}_pack.txt` in `My Drive/Lectura/inbox/`, transcripts as `{source_id}_transcript.md` in `transcripts/`, or leave `[Lectura]` extensionless chats in `Google AI Studio/` — then run `lectura sync --immediate` or keep `lectura watch` running under `FileLock`.
+- **Interactive Clipboard / Stdin:**
+  ```bash
+  lectura next --copy
+  # Paste JSON into clipboard in Windows/macOS/Linux:
+  lectura grab --engine ai_studio
+  # Or read from file / stdin:
+  lectura grab --source-id yt_... --file pack.json --engine gemini_task
+  ```
+- Truncated or schema-invalid outputs automatically generate safe repair prompts in `review/_repair/{source_id}_repair.txt` without overwriting cached valid outputs.
+
+### 4. Android Two-Way Mobile Review (FolderSync / DriveSync / Syncthing + Obsidian Mobile)
+- Sync `My Drive/Lectura/review/` and your Obsidian Vault to Android with **FolderSync**, **DriveSync**, or **Syncthing** (avoid mounting Obsidian directly over Drive's SAF provider).
+- Lectura writes per-lecture checklists `review/{source_id}_quarantine.md`. Check `[x] APPROVE <guid>` or `[x] REJECT <guid>` on your phone (or run `lectura approve <guid> --approve/--reject --override-text ...` on desktop); `lectura sync` / `export` folds all checked decisions (including `*conflict*` sync copies) into `state/approvals.yaml`.
+- Clozes flagged `broken_cloze_syntax` require a valid CLI `--override-text` before approval.
+
+### 5. Export, AnkiConnect -> AnkiDroid, Conflicts & Topic Synthesis
+```bash
+# Export all 4 targets + push clean cards to Anki Desktop AnkiConnect & trigger AnkiWeb sync
+lectura export --targets anki,remnote,obsidian,notebooklm --ankiconnect --anki-sync
+
+# Filtered export with explicit negation overrides
+lectura export --topic stroke,epilepsy --no-remnote-ecd --no-anki-protocols --notebooklm-transcripts
+
+# Offline HTML dashboard (zero external requests)
+lectura report
+
+# Multi-lecture verified Neon synthesis workflow
+lectura synth-prompt --topic stroke_vascular --copy
+lectura grab-synth --topic stroke_vascular --file stroke_master.md
+```
+- **AnkiConnect v6 resilience:** Normalizes `localhost` -> `127.0.0.1`, globally prefetches `tag:lectura_guid::*` in 2 calls, preserves manual Anki user tags via `addTags`/`removeTags`, and batches new/changed notes. If Anki Desktop is closed, failed pushes queue into `state/anki_pending.json` (without aborting CSV/RemNote/Obsidian/NotebookLM exports) and flush automatically on the next `sync`/`watch`/`export`.
+
+---
+
+## CLI Reference (`lectura --help`)
+
+```text
+ Usage: lectura [OPTIONS] COMMAND [ARGS]...
+
+ Lectura — Zero-Gemini-API local-first lecture study compiler.
+
+╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
+│ --config              -c      <path>  Path to lectura.toml config file.                          │
+│ --root                        <path>  Workspace root directory (defaults to CWD).                │
+│ --install-completion          <bool>  Install completion for the current shell.                  │
+│ --show-completion             <bool>  Show completion for the current shell, to copy it or       │
+│                                       customize the installation.                                │
+│ --help                        <bool>  Show this message and exit.                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
+│ init-studio   Generate Task Mode skill zips, AI Studio templates, Schema 1.0 JSON, and Apps      │
+│               Script.                                                                            │
+│ doctor        Run local preflight checks (config, Drive dirs, .gdoc, Obsidian, AnkiConnect,      │
+│               yt-dlp).                                                                           │
+│ ingest        Ingest YouTube, Google Drive video/audio, queue.csv, Markdown, or local media.     │
+│ next          Show the next pending lecture and update active session state.                     │
+│ grab          Import a study pack JSON or transcript from --file, --stdin, or clipboard.         │
+│ sync          Sync queue.csv, Drive inbox/, extensionless AI Studio chats, transcripts, &        │
+│               checklists.                                                                        │
+│ watch         Poll Drive inbox, AI Studio chats, checklists, and AnkiConnect outbox under        │
+│               FileLock.                                                                          │
+│ approve       Approve or reject a quarantined item with optional corrected text override.        │
+│ export        Export validated study packs to Anki CSV/AnkiConnect, RemNote, Obsidian, &         │
+│               NotebookLM.                                                                        │
+│ report        Generate self-contained offline coverage, quarantine, conflict, and yield HTML     │
+│               report.                                                                            │
+│ synth-prompt  Build verified multi-lecture topic synthesis prompt for Google AI Studio Neon.     │
+│ grab-synth    Save a Neon master topic synthesis Markdown and mirror into Obsidian if            │
+│               configured.                                                                        │
+│ status        Show manifest pipeline status, quarantine queue, conflicts, and outbox summary.    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+---
+
+## Development & Verification
+
+```bash
+.venv/bin/pytest -v
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/mypy src/lectura
+```

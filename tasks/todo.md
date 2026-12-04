@@ -229,12 +229,12 @@ parse Cloze AST via `identity.py` FIRST -> run one **single-pass compiled regex*
 4. `tests/test_cli_and_e2e.py` + `README.md` (matching `lectura --help` verbatim and covering Android FolderSync/DriveSync/Syncthing, Drive audio, NotebookLM Doc mirror, Anki/AnkiDroid, and RemNote).
 
 **Acceptance criteria:**
-- [ ] Full offline E2E round-trip passes covering YouTube + Drive video + Drive audio + `queue.csv` -> cached AI Studio & Task Mode sync -> per-lecture mobile checklist approval -> clinical conflict detection -> all 4 exporters + mocked batched AnkiConnect upsert & offline outbox flush -> HTML `report` -> `doctor` -> `synth-prompt`/`grab-synth`.
-- [ ] `pytest && ruff check . && ruff format --check . && mypy src/lectura` pass with 0 errors and 0 network calls.
+- [x] Full offline E2E round-trip passes covering YouTube + Drive video + Drive audio + `queue.csv` -> cached AI Studio & Task Mode sync -> per-lecture mobile checklist approval -> clinical conflict detection -> all 4 exporters + mocked batched AnkiConnect upsert & offline outbox flush -> HTML `report` -> `doctor` -> `synth-prompt`/`grab-synth`.
+- [x] `pytest && ruff check . && ruff format --check . && mypy src/lectura` pass with 0 errors and 0 network calls.
 
 **Verification:**
-- [ ] `pytest && ruff check . && ruff format --check . && mypy src/lectura`
-- [ ] Manual CLI smoke check: `lectura --help`, `lectura doctor`, `lectura init-studio`, `lectura status`
+- [x] `pytest && ruff check . && ruff format --check . && mypy src/lectura`
+- [x] Manual CLI smoke check: `lectura --help`, `lectura doctor`, `lectura init-studio`, `lectura status`
 
 **Dependencies:** Tasks 5, 6, 7
 
@@ -243,7 +243,7 @@ parse Cloze AST via `identity.py` FIRST -> run one **single-pass compiled regex*
 ---
 
 ### Checkpoint 3: Complete (After Task 8)
-- [ ] All 10 tasks checked off in `tasks/todo.md`
-- [ ] `pytest && ruff check . && ruff format --check . && mypy src/lectura` pass with 0 errors
+- [x] All 10 tasks checked off in `tasks/todo.md`
+- [x] `pytest && ruff check . && ruff format --check . && mypy src/lectura` pass with 0 errors
 - [ ] Verified `lectura init-studio` outputs upload cleanly to Gemini App Skills & Google AI Studio
 - [ ] Verified test import in Anki Desktop (CSV + AnkiConnect → AnkiDroid), RemNote, Obsidian Mobile, and NotebookLM (`notebooklm_docs/`)

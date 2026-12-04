@@ -57,7 +57,7 @@ ChecklistSyncCallback = Callable[[LecturaConfig, WorkspacePaths], tuple[bool, li
 
 _FENCED_JSON_RE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.DOTALL | re.IGNORECASE)
 _INBOX_FILENAME_SID_RE = re.compile(
-    r"^((?:yt_[A-Za-z0-9_-]{11}|gdrive_[A-Za-z0-9_-]{10,64}|local_[0-9a-f]{12}))(?:_pack)?\."
+    r"^((?:yt_[A-Za-z0-9_-]{11}|gdrive_[A-Za-z0-9_-]{10,64}?|local_[0-9a-f]{12}))(?:_pack)?\."
 )
 _TITLE_PREFIX_SID_RE = re.compile(
     r"\b(yt_[A-Za-z0-9_-]{11}|gdrive_[A-Za-z0-9_-]{10,64}|local_[0-9a-f]{12})\b"
