@@ -120,12 +120,12 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 - Implement `sync_mobile_checklists()` (scans `review/*_quarantine.md` + `*conflict*.md` copies BEFORE regeneration, folds `[x] APPROVE`/`[x] REJECT` into `state/approvals.yaml`, refuses mobile `[x] APPROVE` on `broken_cloze_syntax` without a valid CLI override) and `apply_approval()` (kind-aware `override_text` validation).
 
 **Acceptance criteria:**
-- [ ] All 5 item kinds (incl. `ComparisonRow.evidence_quote` and `needs_visual_review` visual cards) downgrade to `needs_verify` with exact `quarantine_reasons`, stripped `lectura_guid::*` tags, and per-lecture `review/{source_id}_quarantine.md` entries.
-- [ ] Mobile checklist sync reads conflict copies safely, refuses graduating `broken_cloze_syntax` via `[x] APPROVE` without override, rejects double-checked conflicts, validates kind-aware CLI `--override-text`, and never mutates `cache/*.json`.
+- [x] All 5 item kinds (incl. `ComparisonRow.evidence_quote` and `needs_visual_review` visual cards) downgrade to `needs_verify` with exact `quarantine_reasons`, stripped `lectura_guid::*` tags, and per-lecture `review/{source_id}_quarantine.md` entries.
+- [x] Mobile checklist sync reads conflict copies safely, refuses graduating `broken_cloze_syntax` via `[x] APPROVE` without override, rejects double-checked conflicts, validates kind-aware CLI `--override-text`, and never mutates `cache/*.json`.
 
 **Verification:**
-- [ ] `pytest tests/test_validator_and_approvals.py`
-- [ ] `ruff check src/lectura/validator.py && mypy src/lectura/validator.py`
+- [x] `pytest tests/test_validator_and_approvals.py`
+- [x] `ruff check src/lectura/validator.py && mypy src/lectura/validator.py`
 
 **Dependencies:** Task 1B, Task 3
 

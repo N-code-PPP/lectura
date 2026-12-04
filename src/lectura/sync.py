@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from lectura.cache import (
-    CacheStore,
+    ApprovalsStore,
     FileLock,
     ManifestStore,
     SessionStore,
@@ -39,6 +39,7 @@ from lectura.schemas import (
     ManifestEntry,
     SourceEngine,
 )
+from lectura.validator import sync_mobile_checklists, validate_and_commit_pack
 
 PackCommitCallback = Callable[
     [
@@ -297,25 +298,6 @@ def _infer_entry_defaults(pack: LectureStudyPack, playlist_index: int) -> Manife
     )
 
 
-def _default_commit_pack(
-    pack: LectureStudyPack,
-    config: LecturaConfig,
-    paths: WorkspacePaths,
-    entry: ManifestEntry,
-    source_engine: SourceEngine,
-    model_name: str,
-    origin_file: str,
-) -> tuple[pathlib.Path, list[str]]:
-    del config, entry
-    c_path = CacheStore(paths.cache_dir).save(
-        pack,
-        source_engine=source_engine,
-        model=model_name or "gemini-4-neon",
-        origin_file=origin_file,
-    )
-    return c_path, []
-
-
 def _record_repair_in_manifest(
     paths: WorkspacePaths,
     *,
@@ -438,7 +420,7 @@ def import_pack_text(
             error=err,
         )
 
-    commit_fn = on_commit_pack or _default_commit_pack
+    commit_fn = on_commit_pack or validate_and_commit_pack
     mstore = ManifestStore(paths.state_dir)
 
     with FileLock(mstore.lock_path):
@@ -596,11 +578,11 @@ def sync_workspace(
                 except (OSError, UnicodeDecodeError, ValueError) as exc:
                     report.warnings.append(f"Failed importing queue.csv: {exc}")
 
-        # 2. Fold mobile checklist approvals if wired
-        if on_sync_checklists is not None:
-            changed, chk_warnings = on_sync_checklists(config, paths)
-            report.approvals_changed = report.approvals_changed or changed
-            report.warnings.extend(chk_warnings)
+        # 2. Fold mobile checklist approvals
+        checklist_fn = on_sync_checklists or sync_mobile_checklists
+        changed, chk_warnings = checklist_fn(config, paths)
+        report.approvals_changed = report.approvals_changed or changed
+        report.warnings.extend(chk_warnings)
 
         # 3. Scan inbox/ non-recursively with 2-poll stability debounce
         if paths.inbox_dir.is_dir():
@@ -748,6 +730,11 @@ def sync_workspace(
                     sid = m.group(1)
                     if _link_transcript_file(paths, source_id=sid, transcript_file=item):
                         report.imported_transcripts.append(sid)
+
+        cur_approvals_digest = ApprovalsStore(paths.state_dir).digest()
+        if cur_approvals_digest != session.last_approvals_digest:
+            report.approvals_changed = True
+            session.last_approvals_digest = cur_approvals_digest
 
         session.last_sync_at = _utc_now_iso()
         sstore.save(session)
