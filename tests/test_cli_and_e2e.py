@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
+import shutil
 import subprocess
+import sys
 import urllib.request
 from typing import Any
 
@@ -14,7 +17,7 @@ from typer.testing import CliRunner
 from lectura.cache import AnkiOutboxStore, ManifestStore
 from lectura.cli import app
 from lectura.clipboard import ClipboardUnavailableError, read_clipboard, write_clipboard
-from lectura.config import LecturaConfig, resolve_workspace_paths
+from lectura.config import LecturaConfig, load_config, resolve_workspace_paths
 from lectura.doctor import run_doctor
 from lectura.schemas import SCHEMA_VERSION, LectureStatus
 
@@ -468,3 +471,150 @@ auto_export_on_sync = true
     assert res_grab_synth.exit_code == 0, res_grab_synth.output
     assert (tmp_path / "out" / "syntheses" / "stroke_vascular_master.md").is_file()
     assert (vault_dir / "_synthesis" / "stroke_vascular_master.md").is_file()
+
+
+def test_clipboard_termux_backend_unicode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("sys.platform", "linux")
+    store: dict[str, str] = {"val": ""}
+    seen_cmds: list[list[str]] = []
+
+    def _fake_which(name: str) -> str | None:
+        if name in {"termux-clipboard-get", "termux-clipboard-set", "xclip"}:
+            return f"/data/data/com.termux/files/usr/bin/{name}"
+        return None
+
+    def _fake_run(
+        cmd: list[str],
+        *,
+        input: str | None = None,
+        text: bool = False,
+        encoding: str | None = None,
+        capture_output: bool = False,
+        check: bool = False,
+    ) -> subprocess.CompletedProcess[str]:
+        _ = (text, encoding, capture_output, check)
+        seen_cmds.append(cmd)
+        if cmd[0] == "termux-clipboard-get":
+            return subprocess.CompletedProcess(cmd, 0, stdout=store["val"], stderr="")
+        if cmd[0] == "termux-clipboard-set":
+            store["val"] = input or ""
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        raise AssertionError(f"Unexpected clipboard backend invoked: {cmd}")
+
+    monkeypatch.setattr("shutil.which", _fake_which)
+    monkeypatch.setattr("subprocess.run", _fake_run)
+
+    payload = "Alteplase 0.9 mg/kg, ICP ≤ 20, CPP ≥ 60, μg → IV"
+    write_clipboard(payload)
+    assert read_clipboard() == payload
+    assert seen_cmds == [["termux-clipboard-set"], ["termux-clipboard-get"]]
+
+
+def test_termux_installer_and_sync_export_script(tmp_path: pathlib.Path) -> None:
+    project_root = pathlib.Path(__file__).resolve().parents[1]
+    exe_venv = pathlib.Path(sys.executable).parent.parent
+    venv_dir = exe_venv if (exe_venv / "bin" / "lectura").is_file() else (project_root / ".venv")
+
+    tmp_repo = tmp_path / "lectura_termux"
+    tmp_repo.mkdir()
+    shutil.copy2(project_root / "pyproject.toml", tmp_repo / "pyproject.toml")
+    shutil.copytree(project_root / "scripts", tmp_repo / "scripts")
+
+    tmp_shared = tmp_path / "shared"
+    tmp_bin = tmp_path / "bin"
+    tmp_shortcuts = tmp_path / "shortcuts"
+
+    env = os.environ.copy()
+    env["LECTURA_VENV"] = str(venv_dir)
+    env["TERMUX_SHORTCUTS_DIR"] = str(tmp_shortcuts)
+
+    installer = tmp_repo / "scripts" / "install_termux.sh"
+    res1 = subprocess.run(
+        [
+            "bash",
+            str(installer),
+            "--skip-pkg",
+            "--no-pip",
+            "--dir",
+            str(tmp_repo),
+            "--shared",
+            str(tmp_shared),
+            "--bin-dir",
+            str(tmp_bin),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res1.returncode == 0, res1.stderr + res1.stdout
+
+    # Config validates strictly via load_config and shared studio_kit exists
+    cfg_path = tmp_repo / "lectura.toml"
+    assert cfg_path.is_file()
+    cfg = load_config(config_path=cfg_path, project_root=tmp_repo)
+    assert cfg.workspace.drive_root == (tmp_shared / "Lectura").as_posix()
+    assert (tmp_shared / "Lectura" / "studio_kit" / "lecture-extractor.zip").is_file()
+    assert (tmp_shared / "Lectura" / "studio_kit" / "DriveAutomation.gs").is_file()
+
+    # Global wrapper works from any working directory
+    wrapper = tmp_bin / "lectura"
+    assert wrapper.is_file()
+    doc_proc = subprocess.run(
+        [str(wrapper), "doctor", "--no-ankiconnect"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert doc_proc.returncode == 0, doc_proc.stderr + doc_proc.stdout
+
+    # Re-running installer preserves existing customized lectura.toml (idempotent)
+    cfg_text = cfg_path.read_text(encoding="utf-8") + "\n# user custom comment\n"
+    cfg_path.write_text(cfg_text, encoding="utf-8")
+    res2 = subprocess.run(
+        [
+            "bash",
+            str(installer),
+            "--skip-pkg",
+            "--no-pip",
+            "--dir",
+            str(tmp_repo),
+            "--shared",
+            str(tmp_shared),
+            "--bin-dir",
+            str(tmp_bin),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res2.returncode == 0, res2.stderr + res2.stdout
+    assert "# user custom comment" in cfg_path.read_text(encoding="utf-8")
+
+    # Stage an inbox pack and run generated 1-tap Termux:Widget shortcut
+    inbox_pack = tmp_shared / "Lectura" / "inbox" / "yt_TmxTermux01_pack.txt"
+    inbox_pack.write_text(
+        _pack_json(
+            source_kind="youtube_url",
+            source_id="yt_TmxTermux01",
+            title="Termux Mobile Test Lecture",
+        ),
+        encoding="utf-8",
+    )
+    shortcut = tmp_shortcuts / "Lectura-Sync-Export.sh"
+    assert shortcut.is_file()
+    sync_proc = subprocess.run(
+        ["bash", str(shortcut)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert sync_proc.returncode == 0, sync_proc.stderr + sync_proc.stdout
+    assert (tmp_shared / "Lectura" / "exports" / "anki" / "anki_cloze.csv").is_file()
+    assert (tmp_shared / "Lectura" / "exports" / "remnote" / "stroke_vascular.md").is_file()
+    assert (tmp_shared / "Lectura" / "exports" / "dashboard.html").is_file()

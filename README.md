@@ -29,6 +29,25 @@ Configure `lectura.toml` to point `workspace.drive_root` to your synced Google D
 
 ---
 
+## Android Termux (Phone-Only, No PC)
+
+Run the entire Lectura CLI (`sync`, `export`, `report`, `grab`, `next`) directly on Android inside [Termux (F-Droid)](https://f-droid.org/packages/com.termux/):
+
+```bash
+pkg update -y && pkg install -y git && git clone https://github.com/N-code-PPP/lectura.git ~/lectura && bash ~/lectura/scripts/install_termux.sh
+```
+
+> **Private Repository Auth:** When cloning your private repo from Android, authenticate once with a GitHub Personal Access Token (`git clone` password prompt) or install `gh` (`pkg install -y gh && gh auth login`).
+
+What `scripts/install_termux.sh` sets up automatically:
+- Installs Termux dependencies (`python`, `git`, `termux-api`, prebuilt `python-pydantic` / `python-pyyaml` when available, falling back to `rust` if needed) and creates `.venv` + global `lectura` wrapper in `$PREFIX/bin`.
+- Creates Android shared storage folders under `Internal Storage/Lectura/`, `Internal Storage/GoogleAIStudio/`, and `Internal Storage/Documents/LecturaVault/` and writes `~/lectura/lectura.toml` (only if not already present).
+- Generates Studio/Task artifacts and copies them to **`Internal Storage/Lectura/studio_kit/`** for easy Android uploads to Gemini App Skills & AI Studio.
+- Enables native Android clipboard integration (`termux-clipboard-get` / `termux-clipboard-set` via **Termux:API**) so `lectura next --copy` and `lectura grab` work natively.
+- Installs a 1-tap runner **`~/.shortcuts/Lectura-Sync-Export.sh`** (`scripts/termux_sync_and_export.sh`) for **Termux:Widget** that runs `sync --immediate`, `export`, `report`, and mirrors `anki/*.csv`, `remnote/*.md`, and `dashboard.html` into **`Internal Storage/Lectura/exports/`**.
+
+---
+
 ## Zero-API Multi-Device Workflow (Windows 11 + Android)
 
 ### 1. Ingest Sources & Generate Kit (`init-studio`, `ingest`)

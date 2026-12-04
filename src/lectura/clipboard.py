@@ -39,6 +39,7 @@ def read_clipboard() -> str:
             user32.CloseClipboard()
     else:
         for cmd in (
+            ["termux-clipboard-get"],
             ["pbpaste"],
             ["wl-paste", "--no-newline"],
             ["xclip", "-selection", "clipboard", "-o"],
@@ -54,8 +55,8 @@ def read_clipboard() -> str:
                 )
                 return proc.stdout
         raise ClipboardUnavailableError(
-            "No clipboard tool found (tried pbpaste, wl-paste, xclip, xsel). "
-            "Pass --file or --stdin instead."
+            "No clipboard tool found (tried termux-clipboard-get, pbpaste, wl-paste, "
+            "xclip, xsel). Pass --file or --stdin instead."
         )
 
 
@@ -90,6 +91,7 @@ def write_clipboard(text: str) -> None:
             user32.CloseClipboard()
     else:
         for cmd in (
+            ["termux-clipboard-set"],
             ["pbcopy"],
             ["wl-copy"],
             ["xclip", "-selection", "clipboard", "-in"],
@@ -106,6 +108,6 @@ def write_clipboard(text: str) -> None:
                 )
                 return
         raise ClipboardUnavailableError(
-            "No clipboard tool found (tried pbcopy, wl-copy, xclip, xsel). "
-            "Write output with --out instead."
+            "No clipboard tool found (tried termux-clipboard-set, pbcopy, wl-copy, "
+            "xclip, xsel). Write output with --out instead."
         )
