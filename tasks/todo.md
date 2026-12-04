@@ -170,12 +170,12 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 2. **High-Performance Loopback AnkiConnect v6 (`--ankiconnect`):** Enforce loopback (`127.0.0.1`, `localhost`, `::1`; normalize `localhost -> 127.0.0.1`), global 2-call prefetch (`findNotes("tag:lectura_guid::*")` + `notesInfo`), local diff-skip, non-destructive `addTags`/`removeTags` preserving user Anki tags (`marked`, `leech`) + `changeDeck`, secondary-GUID dedup lookup, `addNotes`/`multi` batching (`ankiconnect_batch_size`), dry-run summary, optional `sync`, and offline retry outbox (`state/anki_pending.json`).
 
 **Acceptance criteria:**
-- [ ] CSVs have NO column header row, no BOM, `len(row) == 6`, quarantine rows use `{deck_root}::_Quarantine::...`, localization fronts disambiguate neuraxis level, and injected `lectura_guid::` tags are stripped.
-- [ ] Mocked AnkiConnect tests verify `localhost->127.0.0.1`, 2-call global prefetch + diff-skip + `multi`/`addNotes` batching, preservation of existing `marked` user tags, `changeDeck`, secondary-GUID dedup, and `state/anki_pending.json` fallback when Anki is closed.
+- [x] CSVs have NO column header row, no BOM, `len(row) == 6`, quarantine rows use `{deck_root}::_Quarantine::...`, localization fronts disambiguate neuraxis level, and injected `lectura_guid::` tags are stripped.
+- [x] Mocked AnkiConnect tests verify `localhost->127.0.0.1`, 2-call global prefetch + diff-skip + `multi`/`addNotes` batching, preservation of existing `marked` user tags, `changeDeck`, secondary-GUID dedup, and `state/anki_pending.json` fallback when Anki is closed.
 
 **Verification:**
-- [ ] `pytest tests/test_anki_exporter.py`
-- [ ] `ruff check src/lectura/exporters/anki.py && mypy src/lectura/exporters/anki.py`
+- [x] `pytest tests/test_anki_exporter.py`
+- [x] `ruff check src/lectura/exporters/anki.py && mypy src/lectura/exporters/anki.py`
 
 **Dependencies:** Task 4B
 
