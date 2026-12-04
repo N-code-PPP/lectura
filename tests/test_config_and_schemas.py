@@ -245,19 +245,19 @@ def test_config_rejects_unknown_keys_and_invalid_bounds(tmp_path: pathlib.Path) 
         load_config(bad_key_toml)
 
     with pytest.raises(ValidationError):
-        LecturaConfig(workspace={"watch_interval_sec": 4})  # type: ignore[arg-type]
+        LecturaConfig.model_validate({"workspace": {"watch_interval_sec": 4}})
 
     with pytest.raises(ValidationError):
-        LecturaConfig(notebooklm={"bundle_word_cap": 9999})  # type: ignore[arg-type]
+        LecturaConfig.model_validate({"notebooklm": {"bundle_word_cap": 9999}})
 
     with pytest.raises(ValidationError):
-        LecturaConfig(notebooklm={"bundle_word_cap": 500001})  # type: ignore[arg-type]
+        LecturaConfig.model_validate({"notebooklm": {"bundle_word_cap": 500001}})
 
     with pytest.raises(ValidationError):
-        LecturaConfig(anki={"ankiconnect_batch_size": 0})  # type: ignore[arg-type]
+        LecturaConfig.model_validate({"anki": {"ankiconnect_batch_size": 0}})
 
     with pytest.raises(ValidationError):
-        LecturaConfig(anki={"ankiconnect_batch_size": 201})  # type: ignore[arg-type]
+        LecturaConfig.model_validate({"anki": {"ankiconnect_batch_size": 201}})
 
 
 @pytest.mark.parametrize(
@@ -270,7 +270,7 @@ def test_config_rejects_unknown_keys_and_invalid_bounds(tmp_path: pathlib.Path) 
     ],
 )
 def test_ankiconnect_url_accepts_loopback(valid_url: str) -> None:
-    cfg = LecturaConfig(anki={"ankiconnect_url": valid_url})  # type: ignore[arg-type]
+    cfg = LecturaConfig.model_validate({"anki": {"ankiconnect_url": valid_url}})
     assert cfg.anki.ankiconnect_url == valid_url
 
 
@@ -288,7 +288,7 @@ def test_ankiconnect_url_accepts_loopback(valid_url: str) -> None:
 )
 def test_ankiconnect_url_rejects_non_loopback_or_malformed(bad_url: str) -> None:
     with pytest.raises(ValidationError):
-        LecturaConfig(anki={"ankiconnect_url": bad_url})  # type: ignore[arg-type]
+        LecturaConfig.model_validate({"anki": {"ankiconnect_url": bad_url}})
 
 
 def test_resolve_workspace_paths_with_and_without_drive_root(tmp_path: pathlib.Path) -> None:
@@ -305,7 +305,7 @@ def test_resolve_workspace_paths_with_and_without_drive_root(tmp_path: pathlib.P
     assert local_paths.out_dir == tmp_path / "out"
 
     drive_root = tmp_path / "DriveLectura"
-    drive_cfg = LecturaConfig(workspace={"drive_root": str(drive_root)})  # type: ignore[arg-type]
+    drive_cfg = LecturaConfig.model_validate({"workspace": {"drive_root": str(drive_root)}})
     drive_paths = resolve_workspace_paths(drive_cfg, project_root=tmp_path)
     assert drive_paths.inbox_dir == drive_root / "inbox"
     assert drive_paths.archive_dir == drive_root / "archive"

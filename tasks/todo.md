@@ -66,12 +66,12 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 **Description:** Implement `src/lectura/ingest.py`: accept repeatable `--input` (`.md`, `.txt`, `queue.csv`/`.tsv` parsing `duration_sec` and `google_drive_audio`), positional URLs/text with `--section-tag`, `--stdin`, and `--local-video`. In `.md` mode, ignore fenced code blocks and inherit nearest `^#{1,3}\s+` heading. Canonicalize all 5 YouTube formats (`watch?v=`, `youtu.be/`, `live/`, `shorts/`, `embed/`) AND Google Drive URLs (including `/file/u/\d+/d/<id>/`, `/file/d/<id>/`, `open?id=`, `uc?id=`) preserving exact case. Enforce hardened `--expand-playlists` (`urllib.parse` allowlist supporting `&si=`, canonical URL only to `yt-dlp`, `shell=False`, `--`, `timeout=60`; ignore `watch?v=...&list=...` unless `--expand-watch-playlists`).
 
 **Acceptance criteria:**
-- [ ] Canonicalizes 5 YouTube formats, multi-account Drive video/audio links, `.md` headings outside code blocks, `--section-tag`, and `queue.csv` (with `duration_sec`) idempotently under `FileLock`.
-- [ ] `--expand-playlists` allows `/playlist?list=PL...&si=...`, rejects flag injection / unapproved hosts, ignores `watch?v=...&list=...` unless `--expand-watch-playlists`, and degrades gracefully when `yt-dlp` is absent.
+- [x] Canonicalizes 5 YouTube formats, multi-account Drive video/audio links, `.md` headings outside code blocks, `--section-tag`, and `queue.csv` (with `duration_sec`) idempotently under `FileLock`.
+- [x] `--expand-playlists` allows `/playlist?list=PL...&si=...`, rejects flag injection / unapproved hosts, ignores `watch?v=...&list=...` unless `--expand-watch-playlists`, and degrades gracefully when `yt-dlp` is absent.
 
 **Verification:**
-- [ ] `pytest tests/test_ingest.py`
-- [ ] `ruff check src/lectura/ingest.py && mypy src/lectura/ingest.py`
+- [x] `pytest tests/test_ingest.py`
+- [x] `ruff check src/lectura/ingest.py && mypy src/lectura/ingest.py`
 
 **Dependencies:** Task 1B
 
@@ -80,9 +80,9 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 ---
 
 ### Checkpoint 1: Foundation Verified (After Tasks 1A–2)
-- [ ] `pytest && ruff check . && mypy src/lectura` pass 100% offline
-- [ ] Mixed YouTube `.md`, Drive video/audio URLs, and 9-column `queue.csv` fixtures populate `state/manifest.json` idempotently
-- [ ] Pause and report Checkpoint 1 results before starting Task 3
+- [x] `pytest && ruff check . && mypy src/lectura` pass 100% offline
+- [x] Mixed YouTube `.md`, Drive video/audio URLs, and 9-column `queue.csv` fixtures populate `state/manifest.json` idempotently
+- [x] Pause and report Checkpoint 1 results before starting Task 3
 
 ---
 

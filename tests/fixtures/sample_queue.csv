@@ -1,0 +1,5 @@
+url,source_kind,source_id,filename,section_tag,duration_sec,status,recommended_engine,notes
+https://www.youtube.com/watch?v=QueueYtId11,youtube_url,yt_QueueYtId11,,stroke_vascular,1800,PENDING,gemini_task,From mobile sheet
+https://drive.google.com/file/d/1DriveLongVideoId/view,google_drive_video,gdrive_1DriveLongVideoId,vascular_rounds.mp4,stroke_vascular,4200,PENDING,ai_studio,Exceeds 58m Task Mode cap
+https://drive.google.com/file/d/1DriveAudioLecId/view,google_drive_audio,gdrive_1DriveAudioLecId,grand_rounds_audio.m4a,epilepsy_eeg,5400,PENDING,gemini_task,3h audio OK in Task Mode
+https://drive.google.com/file/d/1BadMkvFileId99/view,google_drive_video,gdrive_1BadMkvFileId99,broken.mkv,general_neurology,,UNSUPPORTED_FORMAT,manual_remux,Unsupported MIME
