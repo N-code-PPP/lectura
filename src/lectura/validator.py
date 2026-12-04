@@ -179,7 +179,7 @@ def lint_study_pack(
         reasons = []
         _lint_timestamp(proto.timestamp, reasons)
         valid_steps = [s for s in proto.steps if s.strip()]
-        if not proto.title.strip() or len(valid_steps) < 2:
+        if not proto.title.strip() or not proto.trigger_context.strip() or len(valid_steps) < 2:
             reasons.append("incomplete_protocol_steps")
         if not proto.evidence_quote.strip():
             reasons.append("missing_evidence_quote")
@@ -216,6 +216,8 @@ def lint_study_pack(
         cloze.tags = _clean_tags(cloze.tags, "cloze", ident.guid)
         reasons = []
         _lint_timestamp(cloze.timestamp, reasons)
+        if cloze.linked_visual_timestamp.strip():
+            _lint_timestamp(cloze.linked_visual_timestamp, reasons)
         if vpack.needs_visual_review and cloze.source_modality in _VISUAL_MODALITIES:
             reasons.append("visual_review_required")
         if not cloze.evidence_quote.strip():
@@ -244,6 +246,8 @@ def lint_study_pack(
         vig.tags = _clean_tags(vig.tags, "vignette", ident.guid)
         reasons = []
         _lint_timestamp(vig.timestamp, reasons)
+        if vig.linked_visual_timestamp.strip():
+            _lint_timestamp(vig.linked_visual_timestamp, reasons)
         if vpack.needs_visual_review and vig.source_modality in _VISUAL_MODALITIES:
             reasons.append("visual_review_required")
         if not vig.stem.strip() or not vig.question.strip() or not vig.answer.strip():

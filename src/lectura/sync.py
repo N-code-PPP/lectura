@@ -467,6 +467,7 @@ def import_pack_text(
         entry.needs_visual_review = pack.needs_visual_review
         entry.visual_review_reason = pack.visual_review_reason
         entry.pending_repair = False
+        entry.validation_warnings = list(commit_warnings)
         entry.error = ""
         if not entry.label and pack.title:
             entry.label = pack.title

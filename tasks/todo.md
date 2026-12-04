@@ -141,13 +141,13 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 - Implement deterministic cross-lecture **Clinical Conflict Detector** comparing `(entity/drug, cutoff/dose + unit)` across lectures into `ClinicalConflict` records.
 
 **Acceptance criteria:**
-- [ ] Exported GUIDs match `validator.py` across all 5 item kinds; Clean-Wins promotes clean Lecture 2 while preserving `secondary_guids`; anchor-level `rejected` drops matching duplicates everywhere; `--topic` filters cleanly.
-- [ ] All 4 source kinds produce verified safe links (`google_drive_audio` formats `?t=MmSs` with visible timestamp).
-- [ ] Clinical Conflict Detector flags contradictory drug doses/time cutoffs between Lecture 1 and Lecture 2 cleanly offline.
+- [x] Exported GUIDs match `validator.py` across all 5 item kinds; Clean-Wins promotes clean Lecture 2 while preserving `secondary_guids`; anchor-level `rejected` drops matching duplicates everywhere; `--topic` filters cleanly.
+- [x] All 4 source kinds produce verified safe links (`google_drive_audio` formats `?t=MmSs` with visible timestamp).
+- [x] Clinical Conflict Detector flags contradictory drug doses/time cutoffs between Lecture 1 and Lecture 2 cleanly offline.
 
 **Verification:**
-- [ ] `pytest tests/test_export_core.py`
-- [ ] `ruff check src/lectura/exporters/core.py && mypy src/lectura/exporters/core.py`
+- [x] `pytest tests/test_export_core.py`
+- [x] `ruff check src/lectura/exporters/core.py && mypy src/lectura/exporters/core.py`
 
 **Dependencies:** Task 4A
 
@@ -156,9 +156,9 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 ---
 
 ### Checkpoint 2: Sync, Clinical Quarantine & Export Core Verified (After Tasks 3–4B)
-- [ ] `pytest && ruff check . && mypy src/lectura` pass 100% offline
-- [ ] End-to-end fixture flow (`queue.csv` + debounced `inbox/` + `ai_studio_dir` -> validate -> per-lecture checklist approval -> `ExportCore` with conflict detection) passes
-- [ ] Pause and report Checkpoint 2 results before starting Phase 3
+- [x] `pytest && ruff check . && mypy src/lectura` pass 100% offline
+- [x] End-to-end fixture flow (`queue.csv` + debounced `inbox/` + `ai_studio_dir` -> validate -> per-lecture checklist approval -> `ExportCore` with conflict detection) passes
+- [x] Pause and report Checkpoint 2 results before starting Phase 3
 
 ---
 
