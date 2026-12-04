@@ -1,0 +1,27 @@
+{
+  "runSettings": {
+    "model": "models/gemini-4-neon",
+    "temperature": 0.2
+  },
+  "chunkedPrompt": {
+    "chunks": [
+      {
+        "role": "user",
+        "text": "Extract a Schema 1.0 Lectura study pack for source_kind=google_drive_video source_id=gdrive_1DriveStudioVid99",
+        "driveDocument": {
+          "id": "1DriveStudioVid99"
+        }
+      },
+      {
+        "role": "model",
+        "isThought": true,
+        "text": "Let me analyze this neuroimaging lecture frame by frame. {\"partial_draft\": true"
+      },
+      {
+        "role": "model",
+        "isThought": false,
+        "text": "{\n  \"schema_version\": \"1.0\",\n  \"source_kind\": \"google_drive_video\",\n  \"source_id\": \"gdrive_1DriveStudioVid99\",\n  \"source_filename\": \"basilar_occlusion.mp4\",\n  \"title\": \"Basilar Artery Occlusion Imaging\",\n  \"speaker\": \"Dr. A. Rivera\",\n  \"topic_bucket\": \"stroke_vascular\",\n  \"executive_summary\": \"Posterior circulation occlusion requires rapid CTA diagnosis and endovascular triage.\",\n  \"needs_visual_review\": false,\n  \"visual_review_reason\": \"\",\n  \"outline\": [\n    {\n      \"timestamp\": \"03:15\",\n      \"heading\": \"Clinical Hallmarks\",\n      \"key_points\": [\"Stuttering brainstem prodrome followed by quadriparesis\"]\n    }\n  ],\n  \"clinical_rules_cutoffs_and_trials\": [\"ATTENTION & BAOCHE: EVT benefit in basilar occlusion up to 24h\"],\n  \"localization_chains\": [\n    {\n      \"syndrome_or_presentation\": \"Locked-in syndrome\",\n      \"affected_structures\": \"Ventral pons corticospinal and corticobulbar tracts\",\n      \"neuraxis_level\": \"brainstem_pons\",\n      \"vascular_or_anatomic_correlate\": \"Mid-basilar artery perforators\",\n      \"key_rule_in_out\": \"Vertical eye movements and blinking spared via midbrain\",\n      \"evidence_quote\": \"Ventral pontine infarction spares vertical gaze and blinking\",\n      \"timestamp\": \"07:40\",\n      \"tags\": [\"brainstem\"],\n      \"confidence\": \"high\"\n    }\n  ],\n  \"ordered_protocols\": [\n    {\n      \"title\": \"Suspected Basilar Occlusion\",\n      \"trigger_context\": \"Acute cranial nerve palsies with depressed consciousness\",\n      \"steps\": [\"Urgent non-contrast CT plus CTA head/neck\", \"Consult neurointervention for EVT\"],\n      \"evidence_quote\": \"Immediate CTA head and neck confirms basilar occlusion for thrombectomy\",\n      \"timestamp\": \"12:00\",\n      \"tags\": [\"protocol\"],\n      \"confidence\": \"high\"\n    }\n  ],\n  \"comparison_table\": [\n    {\n      \"table_group\": \"Posterior Circulation Syndromes\",\n      \"entity\": \"Top-of-the-Basilar\",\n      \"localization_or_mechanism\": \"Rostral midbrain and bilateral thalami\",\n      \"hallmark_features\": \"Somnolence, vertical gaze palsy, visual field loss\",\n      \"workup_and_imaging\": \"CTA hyperdense distal basilar + DWI bilateral thalami\",\n      \"management_and_pitfalls\": \"Avoid misdiagnosing as metabolic coma\",\n      \"evidence_quote\": \"Top of the basilar causes hypersomnolence and vertical gaze palsy\",\n      \"source_modality\": \"neuroimaging\",\n      \"timestamp\": \"15:22\",\n      \"confidence\": \"high\"\n    }\n  ],\n  \"visual_anchors\": [\n    {\n      \"timestamp\": \"15:22\",\n      \"visual_type\": \"neuroimaging\",\n      \"summary\": \"CTA showing distal basilar filling defect\",\n      \"needs_highres_zoom\": false\n    }\n  ],\n  \"clinical_pearls_and_pitfalls\": [\"Vertical gaze sparing separates ventral pons from midbrain\"],\n  \"cloze_items\": [\n    {\n      \"cloze_text\": \"Locked-in syndrome localizes to the {{1::ventral pons::spares vertical gaze}}.\",\n      \"extra_detail\": \"Vertical eye movements rely on rostral midbrain riMLF\",\n      \"evidence_quote\": \"Locked-in syndrome localizes to the ventral pons and spares vertical gaze\",\n      \"source_modality\": \"narration\",\n      \"timestamp\": \"07:45\",\n      \"linked_visual_timestamp\": \"\",\n      \"tags\": [\"localization\"],\n      \"confidence\": \"high\"\n    }\n  ],\n  \"vignette_qas\": [\n    {\n      \"stem\": \"62yo quadriplegic and mute but elevates eyes reliably on command.\",\n      \"question\": \"What is the most likely occluded artery?\",\n      \"answer\": \"Mid-basilar artery\",\n      \"localization_and_rationale\": \"Ventral pons infarction sparing vertical gaze nuclei.\",\n      \"evidence_quote\": \"Basilar artery thrombosis produces locked-in syndrome\",\n      \"source_modality\": \"narration\",\n      \"timestamp\": \"08:10\",\n      \"linked_visual_timestamp\": \"\",\n      \"tags\": [\"vascular\"],\n      \"confidence\": \"high\"\n    }\n  ]\n}"
+      }
+    ]
+  }
+}

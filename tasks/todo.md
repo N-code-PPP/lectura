@@ -99,12 +99,12 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
    - Auto-registers valid Task Mode packs safely when missing from manifest; validates `source_id` before writing path-safe Turn-2 repair prompts (`review/_repair/{source_id}_repair.txt`) preserving prior `VALIDATED` caches.
 
 **Acceptance criteria:**
-- [ ] `init_studio_kit()` loads `assets/DriveAutomation.gs` outside repo root, emits valid Skill `.zip` files containing `SKILL.md` + `schema.json`, and emits `$ref`/`"const"`-free `neon_schema_inlined.json`.
-- [ ] `sync.py` auto-imports `queue.csv`, debounces `inbox/` files across 2 polls, reads extensionless AI Studio `chunkedPrompt.chunks` (caching stat metadata, ignoring thoughts, rejecting `source_id` mismatches), warns on `.gdoc`, links `_transcript.md` without status downgrade, and creates path-safe repair prompts without overwriting valid caches.
+- [x] `init_studio_kit()` loads `assets/DriveAutomation.gs` outside repo root, emits valid Skill `.zip` files containing `SKILL.md` + `schema.json`, and emits `$ref`/`"const"`-free `neon_schema_inlined.json`.
+- [x] `sync.py` auto-imports `queue.csv`, debounces `inbox/` files across 2 polls, reads extensionless AI Studio `chunkedPrompt.chunks` (caching stat metadata, ignoring thoughts, rejecting `source_id` mismatches), warns on `.gdoc`, links `_transcript.md` without status downgrade, and creates path-safe repair prompts without overwriting valid caches.
 
 **Verification:**
-- [ ] `pytest tests/test_studio_kit_and_sync.py`
-- [ ] `ruff check src/lectura/studio_kit.py src/lectura/sync.py && mypy src/lectura`
+- [x] `pytest tests/test_studio_kit_and_sync.py`
+- [x] `ruff check src/lectura/studio_kit.py src/lectura/sync.py && mypy src/lectura`
 
 **Dependencies:** Task 1B, Task 2
 
