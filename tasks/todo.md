@@ -49,12 +49,12 @@ package data for `src/lectura/assets/*`; ZERO `google-genai`, `pyperclip`, `yt-d
 2. `src/lectura/cache.py`: Exclusive `FileLock(state/.lectura.lock)`, atomic `.tmp` + flush + `os.replace()`, `write_if_changed()` zero-churn helper, immutable content-hashed `CacheStore` (`cache/{source_id}__{schema_version}__{engine_slug}__{sha8}.json`), `ManifestStore`, `ApprovalsStore` (`yaml.safe_load`/`safe_dump`), `SessionStore`, and `AnkiOutboxStore`.
 
 **Acceptance criteria:**
-- [ ] `identity.py` preserves mixed-case IDs, rejects `../` traversal via `SOURCE_ID_RE`, preserves single colons in `{{1::1:1000 epinephrine::dose}}`, rejects `{{0::...}}` and `>3` `::` parts, matches GUIDs across `{{1::...}}` vs `{{c1::...}}`, and guards `CON`/`NUL`/`COM1` + `MAX_PATH`.
-- [ ] All 5 stores commit atomically under `FileLock`, reuse `write_if_changed()`, preserve prior immutable `{sha8}` caches on re-extraction, and handle corrupt cache JSON gracefully.
+- [x] `identity.py` preserves mixed-case IDs, rejects `../` traversal via `SOURCE_ID_RE`, preserves single colons in `{{1::1:1000 epinephrine::dose}}`, rejects `{{0::...}}` and `>3` `::` parts, matches GUIDs across `{{1::...}}` vs `{{c1::...}}`, and guards `CON`/`NUL`/`COM1` + `MAX_PATH`.
+- [x] All 5 stores commit atomically under `FileLock`, reuse `write_if_changed()`, preserve prior immutable `{sha8}` caches on re-extraction, and handle corrupt cache JSON gracefully.
 
 **Verification:**
-- [ ] `pytest tests/test_identity_and_cache.py`
-- [ ] `ruff check src/lectura tests && mypy src/lectura`
+- [x] `pytest tests/test_identity_and_cache.py`
+- [x] `ruff check src/lectura tests && mypy src/lectura`
 
 **Dependencies:** Task 1A
 
