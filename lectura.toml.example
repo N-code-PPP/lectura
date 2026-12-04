@@ -1,0 +1,75 @@
+# Copy to `lectura.toml` in your project root to customize persistent defaults.
+# Any setting here can be overridden per run via CLI flags.
+# Unknown keys are rejected (LecturaConfig uses extra="forbid").
+
+[workspace]
+# Path to your synced Google Drive folder (Google Drive for Desktop on Windows, e.g. "G:/My Drive/Lectura")
+# Leave empty to use local project folders only (inbox/, archive/, transcripts/, review/, notebooklm/, out/).
+drive_root = ""
+ai_studio_dir = ""                  # Optional: e.g. "G:/My Drive/Google AI Studio"
+ai_studio_title_prefix = "[Lectura]" # Only inspect AI Studio chats whose filename starts with this prefix
+inbox_dir = "inbox"                 # Relative to drive_root if set, else project root
+archive_dir = "archive"             # Archive root (processed/, converted_docs/) kept outside inbox/
+transcripts_dir = "transcripts"
+review_dir = "review"
+notebooklm_dir = "notebooklm"
+obsidian_vault_dir = ""             # Optional: direct path to your Obsidian vault notes folder
+watch_interval_sec = 30             # Polling interval for `lectura watch` (minimum 5s)
+auto_export_on_sync = true          # Automatically run `lectura export` when new packs or mobile approvals change
+auto_sync_ankiconnect_on_watch = false # If true, flush AnkiConnect outbox automatically during `lectura watch`
+
+[studio]
+default_extractor_model = "gemini-4-neon"
+default_transcriber_model = "gemini-4-hydrogen"
+thinking_level = "high"             # Recommended: "high" for Neon extraction, "low"/"medium" for Hydrogen
+output_language = "English"         # Keep medical terms in English even on mixed-language lectures
+max_clozes_per_lecture = 35         # Soft linter warning threshold to prevent Anki review burnout
+max_vignettes_per_lecture = 12      # Soft linter warning threshold
+
+[taxonomy]
+strict = false                      # false = normalize free-text & map aliases; true = require default_buckets
+default_buckets = [
+  "stroke_vascular",
+  "epilepsy_eeg",
+  "movement_disorders",
+  "neuromuscular_emg",
+  "neuroimmunology_ms",
+  "neuroinfectious",
+  "headache_pain",
+  "dementia_cognitive",
+  "neuro_oncology",
+  "neurocritical_care",
+  "neuro_ophthalmology",
+  "pediatric_neurology",
+  "neuroanatomy_localization",
+  "general_neurology",
+]
+
+[taxonomy.aliases]
+stroke = "stroke_vascular"
+ais = "stroke_vascular"
+seizure = "epilepsy_eeg"
+epilepsy = "epilepsy_eeg"
+ms = "neuroimmunology_ms"
+emg = "neuromuscular_emg"
+icu = "neurocritical_care"
+
+[anki]
+deck_root = "Neurology"
+cloze_notetype = "Cloze"            # E.g. "AnKingOverhaul" (col 4 -> Text, col 5 -> Extra)
+basic_notetype = "Basic"
+include_localization_cards = false
+include_protocol_cards = true       # Export OrderedProtocol cards (tPA/TNK, status epilepticus, ICP, etc.)
+ankiconnect_url = "http://127.0.0.1:8765"  # Strictly loopback-only (127.0.0.1/localhost/::1); localhost normalized to 127.0.0.1
+ankiconnect_auto_sync = false       # If true (or --anki-sync), triggers AnkiConnect `sync` to AnkiWeb/AnkiDroid
+ankiconnect_batch_size = 50         # Max operations batched per AnkiConnect `multi` / `addNotes` request
+
+[remnote]
+use_extra_card_detail = true        # Set false on RemNote Free (omits #[[Extra Card Detail]])
+per_lecture_files = false           # false = group by topic_bucket; true = one .md per lecture
+
+[notebooklm]
+bundle_word_cap = 400000            # Safe buffer below NotebookLM's 500,000-word/source limit (max 500000)
+include_qa = false                  # Keep false for clean synthesis & commuting Audio Overviews
+include_transcripts = false         # Opt-in only: prevents unverified transcript claims entering Audio Overviews by default
+mirror_to_google_docs = true        # Signal DriveAutomation.gs intent for notebooklm_docs/ 1-click Drive refresh
