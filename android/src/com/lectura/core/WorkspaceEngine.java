@@ -30,6 +30,7 @@ public final class WorkspaceEngine {
     private static final Pattern BARE_URL_RE = Pattern.compile("https?://[^\\s<>\"')\\]]+");
     private static final Pattern FENCE_RE = Pattern.compile("^\\s*(`{3,}|~{3,})");
     private static final Pattern HEADING_RE = Pattern.compile("^#{1,3}\\s+(.+?)\\s*#*\\s*$");
+    private static final Pattern FRONTMATTER_RE = Pattern.compile("\\A---\\r?\\n.*?\\r?\\n---\\r?\\n*", Pattern.DOTALL);
 
     public final File rootDir;
     public final File stateDir;
@@ -214,6 +215,12 @@ public final class WorkspaceEngine {
     }
 
     public synchronized Map<String, Object> ingestText(String rawText, String sectionTagOverride) throws IOException {
+        return ingestText(rawText, sectionTagOverride, "");
+    }
+
+    public synchronized Map<String, Object> ingestText(
+            String rawText, String sectionTagOverride, String driveKindHint
+    ) throws IOException {
         Map<String, Models.ManifestEntry> manifest = loadManifest();
         int maxIdx = 0;
         for (Models.ManifestEntry e : manifest.values()) {
@@ -227,6 +234,8 @@ public final class WorkspaceEngine {
 
         String normOverride = (sectionTagOverride != null && !sectionTagOverride.trim().isEmpty())
                 ? Identity.normalizeTopicBucket(sectionTagOverride, "general_neurology") : "";
+        String cleanDriveKind = "google_drive_audio".equals(driveKindHint)
+                ? "google_drive_audio" : "google_drive_video";
 
         String trimmed = rawText == null ? "" : rawText.trim();
         if (trimmed.isEmpty()) {
@@ -264,7 +273,7 @@ public final class WorkspaceEngine {
                 Matcher mdm = MD_LINK_RE.matcher(line);
                 while (mdm.find()) {
                     occupied.add(new int[]{mdm.start(), mdm.end()});
-                    Models.ManifestEntry d = draftFromUrl(mdm.group(2), mdm.group(1), curSection);
+                    Models.ManifestEntry d = draftFromUrl(mdm.group(2), mdm.group(1), curSection, cleanDriveKind);
                     if (d != null) drafts.add(d);
                 }
                 Matcher bm = BARE_URL_RE.matcher(line);
@@ -278,7 +287,7 @@ public final class WorkspaceEngine {
                         }
                     }
                     if (!insideMd) {
-                        Models.ManifestEntry d = draftFromUrl(bm.group(0), "", curSection);
+                        Models.ManifestEntry d = draftFromUrl(bm.group(0), "", curSection, cleanDriveKind);
                         if (d != null) drafts.add(d);
                     }
                 }
@@ -442,6 +451,12 @@ public final class WorkspaceEngine {
     }
 
     private static Models.ManifestEntry draftFromUrl(String rawUrl, String label, String sectionTag) {
+        return draftFromUrl(rawUrl, label, sectionTag, "google_drive_video");
+    }
+
+    private static Models.ManifestEntry draftFromUrl(
+            String rawUrl, String label, String sectionTag, String driveKind
+    ) {
         String clean = Validator.stripTrailingUrlPunct(rawUrl.trim());
         String yt = Identity.extractYoutubeId(clean);
         if (yt != null) {
@@ -457,7 +472,7 @@ public final class WorkspaceEngine {
         if (drv != null) {
             Models.ManifestEntry e = new Models.ManifestEntry();
             e.sourceId = Identity.makeDriveSourceId(drv);
-            e.sourceKind = "google_drive_video";
+            e.sourceKind = "google_drive_audio".equals(driveKind) ? "google_drive_audio" : "google_drive_video";
             e.driveFileId = drv;
             e.canonicalUrl = Identity.canonicalDriveUrl(drv, null);
             e.label = label == null ? "" : label.trim();
@@ -467,7 +482,40 @@ public final class WorkspaceEngine {
         return null;
     }
 
+    public synchronized boolean setSourceKind(String sourceId, String newSourceKind) throws IOException {
+        Identity.validateSourceId(sourceId);
+        if (!"google_drive_audio".equals(newSourceKind) && !"google_drive_video".equals(newSourceKind)) {
+            throw new IllegalArgumentException("Source kind toggle supports google_drive_audio or google_drive_video");
+        }
+        if (!sourceId.startsWith("gdrive_")) {
+            throw new IllegalArgumentException("Only Google Drive entries can switch between Drive Audio and Drive Video");
+        }
+        Map<String, Models.ManifestEntry> manifest = loadManifest();
+        Models.ManifestEntry entry = manifest.get(sourceId);
+        if (entry == null) {
+            return false;
+        }
+        entry.sourceKind = newSourceKind;
+        saveManifest(manifest);
+        Models.StudyPack cached = loadPack(sourceId);
+        if (cached != null) {
+            cached.sourceKind = newSourceKind;
+            atomicWriteUtf8(new File(cacheDir, sourceId + ".json"), MiniJson.stringify(cached.toMap(), true) + "\n");
+        }
+        return true;
+    }
+
     public synchronized Map<String, Object> importPack(String rawText, String expectedSourceId, String engine) throws IOException {
+        return importPack(rawText, expectedSourceId, engine, false, 0);
+    }
+
+    public synchronized Map<String, Object> importPack(
+            String rawText,
+            String expectedSourceId,
+            String engine,
+            boolean mergeWithExisting,
+            int timestampOffsetSec
+    ) throws IOException {
         String candidateSid = expectedSourceId == null ? "" : expectedSourceId.trim();
         Map<String, Object> parsedObj;
         try {
@@ -500,6 +548,11 @@ public final class WorkspaceEngine {
             );
         }
 
+        int appliedShift = Math.max(0, timestampOffsetSec);
+        if (appliedShift > 0) {
+            shiftPackTimestamps(pack, appliedShift);
+        }
+
         Map<String, Models.ManifestEntry> manifest = loadManifest();
         Models.ManifestEntry entry = manifest.get(pack.sourceId);
         if (entry == null) {
@@ -530,6 +583,16 @@ public final class WorkspaceEngine {
             return recordFailure(pack.sourceId, "Validation rejected empty/invalid pack: " + ex.getMessage(), rawText);
         }
 
+        boolean didMerge = false;
+        if (mergeWithExisting) {
+            Models.StudyPack existing = loadPack(lres.pack.sourceId);
+            if (existing != null) {
+                Models.StudyPack merged = mergeStudyPacks(existing, lres.pack);
+                lres = Validator.lintStudyPack(merged, entry.sectionTag, entry.durationSec);
+                didMerge = true;
+            }
+        }
+
         File cacheFile = new File(cacheDir, lres.pack.sourceId + ".json");
         atomicWriteUtf8(cacheFile, MiniJson.stringify(lres.pack.toMap(), true) + "\n");
 
@@ -554,9 +617,188 @@ public final class WorkspaceEngine {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("success", Boolean.TRUE);
         out.put("sourceId", lres.pack.sourceId);
+        out.put("merged", Boolean.valueOf(didMerge));
+        out.put("shiftedBySec", Integer.valueOf(appliedShift));
+        out.put("totalClozes", Integer.valueOf(lres.pack.clozeItems.size()));
+        out.put("totalVignettes", Integer.valueOf(lres.pack.vignetteQas.size()));
         out.put("warnings", lres.warnings);
         out.put("quarantineCount", Integer.valueOf(lres.quarantineReasons.size()));
         return out;
+    }
+
+    private static String shiftTs(String ts, int offsetSec) {
+        if (offsetSec <= 0 || ts == null || ts.trim().isEmpty()) {
+            return ts;
+        }
+        try {
+            int secs = Identity.parseTimestampSeconds(ts);
+            return Identity.formatTimestampHms(secs + offsetSec);
+        } catch (IllegalArgumentException ex) {
+            return ts;
+        }
+    }
+
+    private static void shiftPackTimestamps(Models.StudyPack pack, int offsetSec) {
+        if (offsetSec <= 0) return;
+        for (Models.OutlineSection s : pack.outline) {
+            s.timestamp = shiftTs(s.timestamp, offsetSec);
+        }
+        for (Models.LocalizationChain l : pack.localizationChains) {
+            l.timestamp = shiftTs(l.timestamp, offsetSec);
+        }
+        for (Models.OrderedProtocol p : pack.orderedProtocols) {
+            p.timestamp = shiftTs(p.timestamp, offsetSec);
+        }
+        for (Models.ComparisonRow r : pack.comparisonTable) {
+            r.timestamp = shiftTs(r.timestamp, offsetSec);
+        }
+        for (Models.VisualAnchor v : pack.visualAnchors) {
+            v.timestamp = shiftTs(v.timestamp, offsetSec);
+        }
+        for (Models.ClozeItem c : pack.clozeItems) {
+            c.timestamp = shiftTs(c.timestamp, offsetSec);
+            if (c.linkedVisualTimestamp != null && !c.linkedVisualTimestamp.trim().isEmpty()) {
+                c.linkedVisualTimestamp = shiftTs(c.linkedVisualTimestamp, offsetSec);
+            }
+        }
+        for (Models.VignetteQA v : pack.vignetteQas) {
+            v.timestamp = shiftTs(v.timestamp, offsetSec);
+            if (v.linkedVisualTimestamp != null && !v.linkedVisualTimestamp.trim().isEmpty()) {
+                v.linkedVisualTimestamp = shiftTs(v.linkedVisualTimestamp, offsetSec);
+            }
+        }
+    }
+
+    private static Models.StudyPack mergeStudyPacks(Models.StudyPack base, Models.StudyPack incoming) {
+        Models.StudyPack merged = base.deepCopy();
+        if (merged.title.isEmpty() && !incoming.title.isEmpty()) merged.title = incoming.title;
+        if (merged.speaker.isEmpty() && !incoming.speaker.isEmpty()) merged.speaker = incoming.speaker;
+        if (merged.sourceFilename.isEmpty() && !incoming.sourceFilename.isEmpty()) {
+            merged.sourceFilename = incoming.sourceFilename;
+        }
+        if ("general_neurology".equals(merged.topicBucket) && !incoming.topicBucket.isEmpty()
+                && !"general_neurology".equals(incoming.topicBucket)) {
+            merged.topicBucket = incoming.topicBucket;
+        }
+        String incSum = incoming.executiveSummary == null ? "" : incoming.executiveSummary.trim();
+        if (!incSum.isEmpty()) {
+            if (merged.executiveSummary.trim().isEmpty()) {
+                merged.executiveSummary = incSum;
+            } else if (!merged.executiveSummary.contains(incSum)) {
+                merged.executiveSummary = merged.executiveSummary.trim() + "\n\n" + incSum;
+            }
+        }
+        merged.needsVisualReview = merged.needsVisualReview || incoming.needsVisualReview;
+        String incVr = incoming.visualReviewReason == null ? "" : incoming.visualReviewReason.trim();
+        if (!incVr.isEmpty()) {
+            if (merged.visualReviewReason.trim().isEmpty()) {
+                merged.visualReviewReason = incVr;
+            } else if (!merged.visualReviewReason.contains(incVr)) {
+                merged.visualReviewReason = merged.visualReviewReason.trim() + "; " + incVr;
+            }
+        }
+
+        Set<String> seenOutline = new LinkedHashSet<>();
+        for (Models.OutlineSection s : merged.outline) {
+            seenOutline.add(s.timestamp.trim() + "|" + s.heading.trim().toLowerCase(Locale.US));
+        }
+        for (Models.OutlineSection s : incoming.outline) {
+            String key = s.timestamp.trim() + "|" + s.heading.trim().toLowerCase(Locale.US);
+            if (seenOutline.add(key)) {
+                Models.OutlineSection copy = new Models.OutlineSection();
+                copy.timestamp = s.timestamp;
+                copy.heading = s.heading;
+                copy.keyPoints = new ArrayList<>(s.keyPoints);
+                merged.outline.add(copy);
+            }
+        }
+
+        Set<String> seenRules = new LinkedHashSet<>();
+        for (String r : merged.clinicalRulesCutoffsAndTrials) seenRules.add(r.trim().toLowerCase(Locale.US));
+        for (String r : incoming.clinicalRulesCutoffsAndTrials) {
+            if (!r.trim().isEmpty() && seenRules.add(r.trim().toLowerCase(Locale.US))) {
+                merged.clinicalRulesCutoffsAndTrials.add(r);
+            }
+        }
+
+        Set<String> seenPearls = new LinkedHashSet<>();
+        for (String p : merged.clinicalPearlsAndPitfalls) seenPearls.add(p.trim().toLowerCase(Locale.US));
+        for (String p : incoming.clinicalPearlsAndPitfalls) {
+            if (!p.trim().isEmpty() && seenPearls.add(p.trim().toLowerCase(Locale.US))) {
+                merged.clinicalPearlsAndPitfalls.add(p);
+            }
+        }
+
+        Set<String> seenVisuals = new LinkedHashSet<>();
+        for (Models.VisualAnchor va : merged.visualAnchors) {
+            seenVisuals.add(va.timestamp.trim() + "|" + va.summary.trim().toLowerCase(Locale.US));
+        }
+        for (Models.VisualAnchor va : incoming.visualAnchors) {
+            String key = va.timestamp.trim() + "|" + va.summary.trim().toLowerCase(Locale.US);
+            if (seenVisuals.add(key)) {
+                Models.VisualAnchor copy = new Models.VisualAnchor();
+                copy.timestamp = va.timestamp;
+                copy.visualType = va.visualType;
+                copy.summary = va.summary;
+                copy.needsHighresZoom = va.needsHighresZoom;
+                merged.visualAnchors.add(copy);
+            }
+        }
+
+        Set<String> seenLocs = new LinkedHashSet<>();
+        for (Models.LocalizationChain l : merged.localizationChains) {
+            seenLocs.add(Identity.normalizeAnchorText(l.syndromeOrPresentation)
+                    + "||" + Identity.normalizeAnchorText(l.neuraxisLevel));
+        }
+        for (Models.LocalizationChain l : incoming.localizationChains) {
+            String key = Identity.normalizeAnchorText(l.syndromeOrPresentation)
+                    + "||" + Identity.normalizeAnchorText(l.neuraxisLevel);
+            if (seenLocs.add(key)) merged.localizationChains.add(l.copy());
+        }
+
+        Set<String> seenProtos = new LinkedHashSet<>();
+        for (Models.OrderedProtocol p : merged.orderedProtocols) {
+            seenProtos.add(Identity.normalizeAnchorText(p.title)
+                    + "||" + Identity.normalizeAnchorText(p.triggerContext));
+        }
+        for (Models.OrderedProtocol p : incoming.orderedProtocols) {
+            String key = Identity.normalizeAnchorText(p.title)
+                    + "||" + Identity.normalizeAnchorText(p.triggerContext);
+            if (seenProtos.add(key)) merged.orderedProtocols.add(p.copy());
+        }
+
+        Set<String> seenComps = new LinkedHashSet<>();
+        for (Models.ComparisonRow r : merged.comparisonTable) {
+            seenComps.add(Identity.normalizeAnchorText(r.tableGroup)
+                    + "||" + Identity.normalizeAnchorText(r.entity));
+        }
+        for (Models.ComparisonRow r : incoming.comparisonTable) {
+            String key = Identity.normalizeAnchorText(r.tableGroup)
+                    + "||" + Identity.normalizeAnchorText(r.entity);
+            if (seenComps.add(key)) merged.comparisonTable.add(r.copy());
+        }
+
+        Set<String> seenClozes = new LinkedHashSet<>();
+        for (Models.ClozeItem c : merged.clozeItems) {
+            seenClozes.add(Identity.canonicalClozeAnchor(c.clozeText));
+        }
+        for (Models.ClozeItem c : incoming.clozeItems) {
+            String key = Identity.canonicalClozeAnchor(c.clozeText);
+            if (seenClozes.add(key)) merged.clozeItems.add(c.copy());
+        }
+
+        Set<String> seenVigs = new LinkedHashSet<>();
+        for (Models.VignetteQA v : merged.vignetteQas) {
+            seenVigs.add(Identity.normalizeAnchorText(v.stem)
+                    + "||" + Identity.normalizeAnchorText(v.question));
+        }
+        for (Models.VignetteQA v : incoming.vignetteQas) {
+            String key = Identity.normalizeAnchorText(v.stem)
+                    + "||" + Identity.normalizeAnchorText(v.question);
+            if (seenVigs.add(key)) merged.vignetteQas.add(v.copy());
+        }
+
+        return merged;
     }
 
     private Map<String, Object> recordFailure(String candidateSid, String err, String rawText) throws IOException {
@@ -589,9 +831,21 @@ public final class WorkspaceEngine {
     }
 
     public synchronized void importTranscript(String sourceId, String markdown) throws IOException {
+        importTranscript(sourceId, markdown, false);
+    }
+
+    public synchronized void importTranscript(String sourceId, String markdown, boolean append) throws IOException {
         Identity.validateSourceId(sourceId);
         File f = new File(transcriptsDir, sourceId + "_transcript.md");
-        writeIfChanged(f, markdown);
+        String payload = markdown == null ? "" : markdown;
+        if (append && f.isFile()) {
+            String existing = readUtf8(f).trim();
+            if (!existing.isEmpty()) {
+                String stripped = FRONTMATTER_RE.matcher(payload).replaceFirst("").trim();
+                payload = stripped.isEmpty() ? existing + "\n" : existing + "\n\n" + stripped + "\n";
+            }
+        }
+        writeIfChanged(f, payload);
         Map<String, Models.ManifestEntry> manifest = loadManifest();
         Models.ManifestEntry entry = manifest.get(sourceId);
         if (entry != null) {
@@ -842,6 +1096,210 @@ public final class WorkspaceEngine {
                 + "url: " + target.canonicalUrl + "\n";
     }
 
+    public synchronized Map<String, Object> buildCustomPrompt(
+            String sourceId,
+            String mode,
+            String startTs,
+            String endTs,
+            boolean clipStartsAtZero,
+            String slidePdfHint,
+            String focusNote
+    ) {
+        Map<String, Models.ManifestEntry> manifest = loadManifest();
+        Models.ManifestEntry target = (sourceId != null && !sourceId.isEmpty()) ? manifest.get(sourceId) : null;
+        if (target == null) {
+            throw new IllegalArgumentException("Unknown lecture source_id: " + sourceId);
+        }
+
+        String normMode = mode == null ? "audio_only" : mode.trim().toLowerCase(Locale.US);
+        if (!"audio_only".equals(normMode)
+                && !"audio_pdf".equals(normMode)
+                && !"yt_low_res".equals(normMode)
+                && !"hydrogen_tx".equals(normMode)) {
+            normMode = "audio_only";
+        }
+
+        String rawStart = startTs == null ? "" : startTs.trim();
+        String rawEnd = endTs == null ? "" : endTs.trim();
+        Integer startSec = rawStart.isEmpty() ? null : Integer.valueOf(Identity.parseTimestampSeconds(rawStart));
+        Integer endSec = rawEnd.isEmpty() ? null : Integer.valueOf(Identity.parseTimestampSeconds(rawEnd));
+
+        if (startSec != null && endSec != null && endSec.intValue() <= startSec.intValue()) {
+            throw new IllegalArgumentException("End timestamp must be after Start timestamp.");
+        }
+        if (startSec == null && endSec != null && endSec.intValue() <= 0) {
+            throw new IllegalArgumentException("End timestamp must be greater than 00:00.");
+        }
+
+        boolean hasWindow = (startSec != null || endSec != null);
+        int effectiveStartSec = startSec == null ? 0 : startSec.intValue();
+        String startLabel = startSec != null
+                ? Identity.formatTimestampFullHms(startSec.intValue())
+                : (endSec != null ? "00:00:00" : "");
+        String endLabel = endSec != null ? Identity.formatTimestampFullHms(endSec.intValue()) : "";
+
+        Integer windowMinutes = null;
+        if (endSec != null) {
+            int spanSec = endSec.intValue() - effectiveStartSec;
+            windowMinutes = Integer.valueOf(Math.max(1, (int) Math.round(spanSec / 60.0)));
+        }
+
+        String suggestedClozes;
+        String suggestedVignettes;
+        if (windowMinutes != null && windowMinutes.intValue() <= 35) {
+            suggestedClozes = "8-15";
+            suggestedVignettes = "2-4";
+        } else if (windowMinutes != null && windowMinutes.intValue() <= 75) {
+            suggestedClozes = "15-25";
+            suggestedVignettes = "3-6";
+        } else if (windowMinutes != null && windowMinutes.intValue() <= 135) {
+            suggestedClozes = "25-35";
+            suggestedVignettes = "6-9";
+        } else {
+            suggestedClozes = "35-45";
+            suggestedVignettes = "8-12";
+        }
+
+        String jumpUrl = target.canonicalUrl;
+        if (startSec != null && startSec.intValue() > 0) {
+            if ("youtube_url".equals(target.sourceKind) && target.sourceId.startsWith("yt_")) {
+                jumpUrl = Identity.canonicalYoutubeUrl(target.sourceId.substring(3), startSec);
+            } else if (target.sourceId.startsWith("gdrive_")) {
+                String did = !target.driveFileId.isEmpty() ? target.driveFileId : target.sourceId.substring(7);
+                jumpUrl = Identity.canonicalDriveUrl(did, startSec);
+            }
+        }
+
+        String cleanPdf = slidePdfHint == null ? "" : slidePdfHint.trim();
+        String cleanFocus = focusNote == null ? "" : focusNote.trim();
+        boolean isTranscriptMode = "hydrogen_tx".equals(normMode);
+        StringBuilder sb = new StringBuilder();
+
+        if (isTranscriptMode) {
+            sb.append("Produce a clean, high-accuracy medical lecture Markdown transcript (Hydrogen mode, Structured Output OFF).\n");
+            sb.append("source_kind: ").append(target.sourceKind).append("\n");
+            sb.append("source_id: ").append(target.sourceId).append("\n");
+            sb.append("source_filename: ").append(target.sourceFilename).append("\n");
+            sb.append("section_tag: ").append(target.sectionTag).append("\n");
+            sb.append("url: ").append(target.canonicalUrl).append("\n");
+            if (!cleanPdf.isEmpty()) {
+                sb.append("slide_pdf: ").append(cleanPdf).append("\n");
+            }
+            sb.append("\n");
+            if (hasWindow) {
+                String rangeDesc = !endLabel.isEmpty() ? (startLabel + " to " + endLabel) : (startLabel + " to end of lecture");
+                sb.append("ANALYSIS WINDOW: ").append(rangeDesc);
+                if (windowMinutes != null) {
+                    sb.append(" (~").append(windowMinutes.intValue()).append(" min)");
+                }
+                sb.append(".\n");
+                sb.append("- Transcribe ONLY the segment inside this timestamp period.\n");
+                if (clipStartsAtZero && effectiveStartSec > 0) {
+                    sb.append("- TRIMMED AUDIO OFFSET: The attached audio clip starts at 00:00 (= ").append(startLabel)
+                            .append(" in the original lecture). Add +").append(startLabel)
+                            .append(" to every [HH:MM:SS] marker so all timestamps reflect the original timeline.\n");
+                } else {
+                    sb.append("- Keep exact original lecture timestamps [HH:MM:SS] (if using AI Studio video/audio Start/End offset, set Start=")
+                            .append(startLabel);
+                    if (!endLabel.isEmpty()) {
+                        sb.append(", End=").append(endLabel);
+                    }
+                    sb.append(").\n");
+                }
+                if (effectiveStartSec > 0) {
+                    sb.append("- Because this is a continuation segment (Start > 00:00:00), omit YAML frontmatter so it appends cleanly.\n");
+                }
+            } else {
+                sb.append("ANALYSIS WINDOW: Full lecture (cover evenly from start to end using [HH:MM:SS] timestamps).\n");
+            }
+            if (!cleanPdf.isEmpty()) {
+                sb.append("- Align spoken narration with the attached Slide PDF (").append(cleanPdf)
+                        .append("): tag slide transitions as [HH:MM:SS] [Slide N], capture table cutoffs/doses, and flag spoken corrections to slides.\n");
+            } else {
+                sb.append("- Audio-focused transcription: preserve exact drug names, doses, clinical trial acronyms, localization anatomy, and diagnostic cutoffs in English.\n");
+            }
+            sb.append("- Do NOT emit JSON or invent unstated numbers.\n");
+        } else {
+            sb.append("Analyze the lecture carefully and return ONLY valid Lectura Schema 1.0 JSON matching the exact identifiers below.\n");
+            sb.append("source_kind: ").append(target.sourceKind).append("\n");
+            sb.append("source_id: ").append(target.sourceId).append("\n");
+            sb.append("source_filename: ").append(target.sourceFilename).append("\n");
+            sb.append("section_tag: ").append(target.sectionTag).append("\n");
+            sb.append("url: ").append(target.canonicalUrl).append("\n");
+            if (!cleanPdf.isEmpty()) {
+                sb.append("slide_pdf: ").append(cleanPdf).append("\n");
+            }
+            sb.append("\n");
+
+            if ("audio_pdf".equals(normMode)) {
+                sb.append("INPUT MODE: Lecture Audio + Slide PDF (minimal/no video).\n");
+                sb.append("- Align spoken audio with the attached Slide PDF; keep source_id/source_kind above unchanged so playback links stay clickable.\n");
+                sb.append("- Always put the AUDIO timestamp (MM:SS or HH:MM:SS) in `timestamp` — never a slide number.\n");
+                sb.append("- Include `[Slide N]` in `extra_detail` (and in `evidence_quote` when citing a PDF table/cutoff).\n");
+                sb.append("- If the speaker verbally updates or corrects an older slide, follow the speaker's spoken update and note the slide discrepancy in `extra_detail`.\n");
+                sb.append("- Use `source_modality: \"slide_text\"` or `\"table_diagram\"` for PDF-only criteria and `\"narration\"` for spoken points; set `needs_visual_review: false` because the PDF is legible.\n");
+            } else if ("yt_low_res".equals(normMode)) {
+                sb.append("INPUT MODE: YouTube Lecture (AI Studio Media Resolution: Low, minimal slides).\n");
+                sb.append("- Focus primarily on spoken clinical narration, drug doses, trials, localization, and protocols.\n");
+                sb.append("- Set `needs_visual_review: false` unless a critical dose/number was shown silently on an unreadable slide (mark only that item `confidence: \"needs_verify\"`).\n");
+            } else {
+                sb.append("INPUT MODE: Audio-Only Narration (minimal/no slides).\n");
+                sb.append("- Keep exact `source_kind` and `source_id` above unchanged so exported Anki/Obsidian links jump directly to the original lecture timestamp.\n");
+                sb.append("- Prioritize spoken clinical facts, localization chains, acute management protocols, drug doses/units, diagnostic cutoffs, trials, and exam pitfalls.\n");
+                sb.append("- Use `source_modality: \"narration\"` and set `needs_visual_review: false` unless the speaker refers silently to an unstated table/image (mark only that item `confidence: \"needs_verify\"`).\n");
+            }
+
+            if (hasWindow) {
+                String rangeDesc = !endLabel.isEmpty() ? (startLabel + " to " + endLabel) : (startLabel + " to end of lecture");
+                sb.append("\nANALYSIS WINDOW: ").append(rangeDesc);
+                if (windowMinutes != null) {
+                    sb.append(" (~").append(windowMinutes.intValue()).append(" min)");
+                }
+                sb.append(".\n");
+                sb.append("- Extract ONLY facts, protocols, localizations, clozes, and vignettes from within this timestamp period (ignore content outside this window).\n");
+                if (clipStartsAtZero && effectiveStartSec > 0) {
+                    sb.append("- TRIMMED AUDIO OFFSET: The attached audio clip starts at 00:00, which corresponds to ")
+                            .append(startLabel).append(" (+").append(effectiveStartSec).append("s) in the original lecture.\n");
+                    sb.append("- Add +").append(startLabel).append(" to EVERY emitted `timestamp` so all timestamps match the original timeline (")
+                            .append(startLabel).append(!endLabel.isEmpty() ? ("-" + endLabel) : "+").append(").\n");
+                } else {
+                    sb.append("- Emit exact original lecture timestamps (").append(startLabel)
+                            .append(!endLabel.isEmpty() ? ("-" + endLabel) : "+")
+                            .append(") in MM:SS or HH:MM:SS format");
+                    if ("yt_low_res".equals(normMode)) {
+                        sb.append(" (set AI Studio video Start=").append(startLabel);
+                        if (!endLabel.isEmpty()) sb.append(", End=").append(endLabel);
+                        sb.append(")");
+                    }
+                    sb.append(".\n");
+                }
+            } else {
+                sb.append("\nANALYSIS WINDOW: Full lecture — cover the entire audio evenly from beginning to end using exact original [HH:MM:SS] timestamps.\n");
+            }
+
+            sb.append("- Target ").append(suggestedClozes).append(" high-yield `cloze_items` and ")
+                    .append(suggestedVignettes).append(" `vignette_qas` (keep `evidence_quote` verbatim and <= 25 words to prevent JSON truncation).\n");
+        }
+
+        if (!cleanFocus.isEmpty()) {
+            sb.append("\nEXTRA FOCUS: ").append(cleanFocus).append("\n");
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("prompt", sb.toString().trim());
+        out.put("mode", normMode);
+        out.put("startSec", startSec);
+        out.put("endSec", endSec);
+        out.put("startLabel", startLabel);
+        out.put("endLabel", endLabel);
+        out.put("windowMinutes", windowMinutes);
+        out.put("suggestedClozes", suggestedClozes);
+        out.put("suggestedVignettes", suggestedVignettes);
+        out.put("jumpUrl", jumpUrl);
+        out.put("isTranscriptMode", Boolean.valueOf(isTranscriptMode));
+        return out;
+    }
+
     public synchronized String readRepairPrompt(String sourceId) {
         try {
             Identity.validateSourceId(sourceId);
@@ -897,7 +1355,13 @@ public final class WorkspaceEngine {
         Collections.sort(ordered, Comparator.comparingInt((Models.ManifestEntry a) -> a.playlistIndex)
                 .thenComparing(a -> a.sourceId));
         for (Models.ManifestEntry e : ordered) {
-            manifestList.add(e.toMap());
+            Map<String, Object> m = e.toMap();
+            Models.StudyPack cachedPack = loadPack(e.sourceId);
+            m.put("cached_clozes", Integer.valueOf(cachedPack == null ? 0 : cachedPack.clozeItems.size()));
+            m.put("cached_vignettes", Integer.valueOf(cachedPack == null ? 0 : cachedPack.vignetteQas.size()));
+            boolean hasTx = new File(transcriptsDir, e.sourceId + "_transcript.md").isFile();
+            m.put("has_transcript", Boolean.valueOf(hasTx));
+            manifestList.add(m);
             if ("PENDING".equals(e.status) || "TRANSCRIBED".equals(e.status)) pendingCount++;
             else if ("REPAIR_NEEDED".equals(e.status)) repairCount++;
             else if ("VALIDATED".equals(e.status) || "EXPORTED".equals(e.status)) validatedCount++;

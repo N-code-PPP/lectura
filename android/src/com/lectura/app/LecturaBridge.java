@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
 
+import com.lectura.core.Identity;
 import com.lectura.core.MiniJson;
 import com.lectura.core.Models;
 import com.lectura.core.WorkspaceEngine;
@@ -49,9 +50,9 @@ public final class LecturaBridge {
     }
 
     @JavascriptInterface
-    public String ingestText(String text, String topicTag) {
+    public String ingestText(String text, String topicTag, String driveKindHint) {
         try {
-            Map<String, Object> res = engine.ingestText(text, topicTag);
+            Map<String, Object> res = engine.ingestText(text, topicTag, driveKindHint);
             res.put("ok", Boolean.TRUE);
             return MiniJson.stringify(res, false);
         } catch (Exception ex) {
@@ -60,9 +61,41 @@ public final class LecturaBridge {
     }
 
     @JavascriptInterface
-    public String importPack(String rawText, String expectedSourceId, String engineTag) {
+    public String setSourceKind(String sourceId, String sourceKind) {
         try {
-            Map<String, Object> res = engine.importPack(rawText, expectedSourceId, engineTag);
+            boolean updated = engine.setSourceKind(sourceId, sourceKind);
+            if (!updated) {
+                return errJson("Lecture not found: " + sourceId);
+            }
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("ok", Boolean.TRUE);
+            res.put("sourceId", sourceId);
+            res.put("sourceKind", sourceKind);
+            return MiniJson.stringify(res, false);
+        } catch (Exception ex) {
+            return errJson(ex.getMessage());
+        }
+    }
+
+    @JavascriptInterface
+    public String importPack(
+            String rawText,
+            String expectedSourceId,
+            String engineTag,
+            boolean mergeExisting,
+            String timestampShift
+    ) {
+        try {
+            int offsetSec = 0;
+            String cleanShift = timestampShift == null ? "" : timestampShift.trim();
+            if (cleanShift.startsWith("+")) {
+                cleanShift = cleanShift.substring(1).trim();
+            }
+            if (!cleanShift.isEmpty() && !"0".equals(cleanShift)) {
+                offsetSec = Identity.parseTimestampSeconds(cleanShift);
+            }
+            Map<String, Object> res = engine.importPack(
+                    rawText, expectedSourceId, engineTag, mergeExisting, offsetSec);
             res.put("ok", res.get("success"));
             return MiniJson.stringify(res, false);
         } catch (Exception ex) {
@@ -71,12 +104,13 @@ public final class LecturaBridge {
     }
 
     @JavascriptInterface
-    public String importTranscript(String sourceId, String markdown) {
+    public String importTranscript(String sourceId, String markdown, boolean append) {
         try {
-            engine.importTranscript(sourceId, markdown);
+            engine.importTranscript(sourceId, markdown, append);
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("ok", Boolean.TRUE);
             res.put("sourceId", sourceId);
+            res.put("appended", Boolean.valueOf(append));
             return MiniJson.stringify(res, false);
         } catch (Exception ex) {
             return errJson(ex.getMessage());
@@ -148,12 +182,20 @@ public final class LecturaBridge {
     }
 
     @JavascriptInterface
-    public String buildPromptStub(String sourceId) {
+    public String buildCustomPrompt(String optionsJson) {
         try {
-            String stub = engine.buildNextPromptStub(sourceId);
-            Map<String, Object> res = new LinkedHashMap<>();
+            Map<String, Object> om = (optionsJson != null && !optionsJson.trim().isEmpty())
+                    ? MiniJson.parseObject(optionsJson) : new LinkedHashMap<String, Object>();
+            String sid = MiniJson.asString(om.get("sourceId"), "");
+            String mode = MiniJson.asString(om.get("mode"), "audio_only");
+            String startTs = MiniJson.asString(om.get("startTs"), "");
+            String endTs = MiniJson.asString(om.get("endTs"), "");
+            boolean clipStartsAtZero = MiniJson.asBool(om.get("clipStartsAtZero"), false);
+            String slidePdfHint = MiniJson.asString(om.get("slidePdfHint"), "");
+            String focusNote = MiniJson.asString(om.get("focusNote"), "");
+            Map<String, Object> res = engine.buildCustomPrompt(
+                    sid, mode, startTs, endTs, clipStartsAtZero, slidePdfHint, focusNote);
             res.put("ok", Boolean.TRUE);
-            res.put("prompt", stub);
             return MiniJson.stringify(res, false);
         } catch (Exception ex) {
             return errJson(ex.getMessage());

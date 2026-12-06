@@ -48,8 +48,8 @@ echo "==> [2/6] Compiling & linking Android resources ($BUILD_TOOLS_VER)..."
   --java "$BUILD_DIR/gen" \
   --min-sdk-version 26 \
   --target-sdk-version 35 \
-  --version-code 2 \
-  --version-name "0.1.1" \
+  --version-code 3 \
+  --version-name "0.1.2" \
   "$BUILD_DIR/res.zip"
 
 echo "==> [3/6] Compiling Java core & Android app classes..."

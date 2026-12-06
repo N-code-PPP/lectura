@@ -245,8 +245,21 @@ def test_android_ui_static_and_bridge_integrity() -> None:
     assert not re.search(r'onclick="[^"]*\$\{esc\(', ui_html)
     assert "user-scalable=no" not in ui_html
     assert "viewport-fit=cover" in ui_html
-    for elem_id in ("confirmModal", "visualReviewTable", "safWarningsBox"):
+    for elem_id in (
+        "confirmModal",
+        "promptModal",
+        "pmMode",
+        "pmStart",
+        "pmEnd",
+        "impMerge",
+        "impShift",
+        "visualReviewTable",
+        "safWarningsBox",
+    ):
         assert f'id="{elem_id}"' in ui_html
+
+    for mode_val in ("audio_only", "audio_pdf", "yt_low_res", "hydrogen_tx"):
+        assert mode_val in ui_html
 
     for topic in LecturaConfig().taxonomy.default_buckets:
         assert topic in ui_html, f"Missing subspecialty topic in Android UI: {topic}"

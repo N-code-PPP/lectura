@@ -151,6 +151,61 @@ public final class CoreParityTests {
             List<?> vrList = MiniJson.asList(snap2.get("visualReviewQueue"));
             assertEq(1, vrList.size(), "visualReviewQueue size == 1");
             assertEq("yt_JavaTest002", MiniJson.asString(MiniJson.asMap(vrList.get(0)).get("sourceId"), ""), "visualReviewQueue sourceId");
+
+            // 5. Audio & timestamp window prompt builder + Drive audio kind toggle
+            assertEq("01:04:30", Identity.formatTimestampHms(3870), "formatTimestampHms >= 1h");
+            assertEq("04:30", Identity.formatTimestampHms(270), "formatTimestampHms < 1h");
+            assertEq("00:04:30", Identity.formatTimestampFullHms(270), "formatTimestampFullHms");
+
+            Map<String, Object> pmRes = eng.buildCustomPrompt(
+                    "yt_JavaTest001", "audio_pdf", "01:00:00", "02:00:00", true,
+                    "Stroke_Slides.pdf (p. 20-50)", "Focus on thrombolysis contraindications");
+            String pmText = MiniJson.asString(pmRes.get("prompt"), "");
+            assertTrue(pmText.contains("source_id: yt_JavaTest001"), "Custom prompt has source_id");
+            assertTrue(pmText.contains("ANALYSIS WINDOW: 01:00:00 to 02:00:00 (~60 min)"), "Custom prompt has window");
+            assertTrue(pmText.contains("TRIMMED AUDIO OFFSET"), "Custom prompt has trimmed offset guidance");
+            assertTrue(pmText.contains("Stroke_Slides.pdf (p. 20-50)"), "Custom prompt includes PDF hint");
+            assertTrue(pmText.contains("Focus on thrombolysis contraindications"), "Custom prompt includes focus");
+            assertEq("https://www.youtube.com/watch?v=JavaTest001&t=3600s", MiniJson.asString(pmRes.get("jumpUrl"), ""), "YouTube jumpUrl at 1h");
+            assertEq(Integer.valueOf(60), pmRes.get("windowMinutes"), "windowMinutes == 60");
+
+            boolean caughtBadRange = false;
+            try {
+                eng.buildCustomPrompt("yt_JavaTest001", "audio_only", "02:00:00", "01:00:00", false, "", "");
+            } catch (IllegalArgumentException ex) {
+                caughtBadRange = true;
+            }
+            assertTrue(caughtBadRange, "End <= Start rejected");
+
+            // Drive audio ingest & toggle
+            eng.ingestText("https://drive.google.com/file/d/1DriveAudioTest99/view", "epilepsy", "google_drive_audio");
+            assertEq("google_drive_audio", eng.loadManifest().get("gdrive_1DriveAudioTest99").sourceKind, "Drive audio ingest kind");
+            eng.setSourceKind("gdrive_1DriveAudioTest99", "google_drive_video");
+            assertEq("google_drive_video", eng.loadManifest().get("gdrive_1DriveAudioTest99").sourceKind, "Drive kind toggled to video");
+
+            // 6. Segment merge + timestamp offset shift + transcript append
+            String seg2Json = packJson
+                    .replace("Stroke Java Core Test", "Stroke Part 2")
+                    .replace("Clean summary.", "Part 2 summary on thrombectomy.")
+                    .replace("Dose is {{1::tenecteplase 0.25 mg/kg}}.", "Thrombectomy window extends up to {{1::24 hours}} in DAWN/DEFUSE-3.")
+                    .replace("\"confidence\":\"needs_verify\"", "\"confidence\":\"high\"")
+                    .replace("\"timestamp\":\"03:00\"", "\"timestamp\":\"04:30\"");
+            Map<String, Object> mergeRes = eng.importPack(seg2Json, "yt_JavaTest001", "ai_studio", true, 3600);
+            assertEq(Boolean.TRUE, mergeRes.get("success"), "Segment 2 merge success");
+            assertEq(Boolean.TRUE, mergeRes.get("merged"), "Segment 2 reported merged");
+            assertEq(Integer.valueOf(3600), mergeRes.get("shiftedBySec"), "Shifted by 3600s");
+            assertEq(Integer.valueOf(2), mergeRes.get("totalClozes"), "Merged pack has both segment 1 & segment 2 clozes");
+
+            Models.StudyPack mergedPack = eng.loadPack("yt_JavaTest001");
+            assertEq(2, mergedPack.clozeItems.size(), "Cached merged pack has 2 clozes");
+            assertEq("01:04:30", mergedPack.clozeItems.get(1).timestamp, "Segment 2 timestamp shifted +1h to 01:04:30");
+
+            eng.importTranscript("yt_JavaTest001", "---\nsource_id: \"yt_JavaTest001\"\n---\n[00:01:00] Hour 1 text\n", false);
+            eng.importTranscript("yt_JavaTest001", "---\nsource_id: \"yt_JavaTest001\"\n---\n[01:01:00] Hour 2 text\n", true);
+            String fullTx = WorkspaceEngine.readUtf8(new File(eng.transcriptsDir, "yt_JavaTest001_transcript.md"));
+            assertTrue(fullTx.contains("[00:01:00] Hour 1 text") && fullTx.contains("[01:01:00] Hour 2 text"), "Transcript appended both segments");
+            assertEq(fullTx.indexOf("---"), fullTx.indexOf("---\nsource_id"), "Single YAML frontmatter preserved on append");
+            assertTrue(fullTx.indexOf("source_id", fullTx.indexOf("source_id") + 1) < 0, "Duplicate frontmatter stripped on append");
         } finally {
             deleteRec(tmpRoot);
         }

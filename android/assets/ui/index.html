@@ -53,7 +53,10 @@ textarea, input[type="text"], select {
 }
 textarea { min-height: 110px; resize: vertical; }
 label.row-lbl { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.9rem; }
+label.field-lbl { display: block; font-size: 0.8rem; color: var(--muted); margin: 8px 0 4px 0; font-weight: 600; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 button {
   border: 1px solid var(--border); background: var(--surface2); color: var(--text);
   padding: 8px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
@@ -64,6 +67,7 @@ button.primary { background: var(--primary); color: var(--primary-fg); border-co
 button.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
 button.bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
 button.small { padding: 5px 9px; font-size: 0.78rem; border-radius: 8px; }
+button.chip { padding: 4px 9px; font-size: 0.76rem; border-radius: 999px; }
 .pill {
   display: inline-block; padding: 2px 8px; border-radius: 999px;
   font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
@@ -91,28 +95,31 @@ nav.bottom button.active { color: var(--primary); font-weight: 700; border-top: 
 #toast {
   position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
   background: #0f172a; color: #f8fafc; padding: 9px 14px; border-radius: 99px;
-  font-size: 0.84rem; z-index: 50; display: none; max-width: 90%; text-align: center;
+  font-size: 0.84rem; z-index: 80; display: none; max-width: 90%; text-align: center;
   box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 pre.codebox {
   background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
-  padding: 8px; font-size: 0.78rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+  padding: 8px; font-size: 0.76rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+  margin: 6px 0 0 0;
 }
 .quote-box {
   margin-top: 6px; padding: 7px 9px; border-left: 3px solid var(--primary);
   background: var(--surface2); border-radius: 6px; font-size: 0.82rem;
+}
+.info-strip {
+  margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+  background: var(--surface2); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  font-size: 0.8rem;
 }
 .err-box {
   margin-top: 6px; padding: 7px 9px; border-left: 3px solid var(--bad);
   background: var(--bad-bg); color: var(--bad); border-radius: 6px; font-size: 0.8rem;
   word-break: break-word;
 }
-.warn-box {
-  border-left: 4px solid var(--warn);
-}
-.warn-list {
-  margin: 6px 0 0 18px; padding: 0; font-size: 0.82rem; color: var(--text);
-}
+.warn-box { border-left: 4px solid var(--warn); }
+.warn-list { margin: 6px 0 0 18px; padding: 0; font-size: 0.82rem; color: var(--text); }
 .file-row {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border);
@@ -124,13 +131,16 @@ pre.codebox {
 .file-row button { flex-shrink: 0; }
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 60;
-  display: flex; align-items: center; justify-content: center; padding: 16px;
+  display: flex; align-items: center; justify-content: center; padding: 12px;
 }
 .modal-card {
   width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+  border-radius: var(--radius); padding: 15px; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
 }
-.modal-card h3 { margin: 0 0 8px 0; font-size: 1rem; }
+.modal-card.modal-sheet {
+  max-width: 560px; max-height: 92vh; overflow-y: auto;
+}
+.modal-card h3 { margin: 0 0 6px 0; font-size: 1rem; }
 .hidden { display: none !important; }
 table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -151,10 +161,14 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
   <section id="tab-queue" class="tab-panel active">
     <div class="card">
       <h2>Add Lectures (Offline Ingest)</h2>
-      <div class="muted" style="margin-bottom:8px">Paste YouTube / Google Drive URLs, Markdown notes, or share links from YouTube/Drive directly to Lectura.</div>
+      <div class="muted" style="margin-bottom:8px">Paste YouTube / Google Drive audio or video URLs, Markdown notes, or share links from YouTube/Drive directly to Lectura.</div>
       <textarea id="ingestInput" placeholder="https://www.youtube.com/watch?v=...&#10;https://drive.google.com/file/d/.../view"></textarea>
-      <div style="margin-top:8px">
+      <div class="two-col" style="margin-top:8px">
         <select id="ingestTopic"></select>
+        <select id="ingestDriveKind">
+          <option value="google_drive_audio">Drive Link: Audio (Default)</option>
+          <option value="google_drive_video">Drive Link: Video</option>
+        </select>
       </div>
       <div class="btn-row">
         <button class="primary" onclick="doIngest()">Add to Queue</button>
@@ -186,6 +200,14 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
       <label class="row-lbl">
         <input type="checkbox" id="impIsTranscript"> Import as Hydrogen Transcript (_transcript.md)
       </label>
+      <label class="row-lbl">
+        <input type="checkbox" id="impMerge">
+        <span id="impMergeLabel">Merge into existing pack (append timestamp segment)</span>
+      </label>
+      <div id="impShiftRow" style="margin-bottom:8px">
+        <label class="field-lbl" for="impShift">Optional Timestamp Shift (for trimmed clips starting at 00:00)</label>
+        <input type="text" id="impShift" placeholder="Blank = keep as-is (e.g. 01:00:00 to add +1h to timestamps)">
+      </div>
       <textarea id="impPayload" placeholder="Paste Schema 1.0 JSON, AI Studio file text, or Hydrogen Markdown..."></textarea>
       <div class="btn-row">
         <button class="primary" onclick="doImport()">Validate &amp; Save</button>
@@ -295,6 +317,82 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
   </section>
 </main>
 
+<!-- AUDIO & TIMESTAMP PROMPT BUILDER MODAL -->
+<div id="promptModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+  <div class="modal-card modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div>
+        <h3 id="pmTitle">Audio &amp; Timestamp Prompt</h3>
+        <div id="pmSubtitle" class="muted"></div>
+      </div>
+      <button id="pmCloseBtn" class="small">Close</button>
+    </div>
+
+    <div id="pmDriveKindRow" class="info-strip hidden">
+      <span>Drive media type: <strong id="pmDriveKindLabel">google_drive_audio</strong></span>
+      <button id="pmToggleDriveKindBtn" class="small">Switch to Video</button>
+    </div>
+
+    <label class="field-lbl" for="pmMode">Extraction Mode (Audio-First)</label>
+    <select id="pmMode">
+      <option value="audio_only">Audio Only (Narration — Best for minimal slides)</option>
+      <option value="audio_pdf">Audio + Slide PDF (Audio timestamps + [Slide N])</option>
+      <option value="yt_low_res">YouTube Direct (AI Studio Media Resolution: Low)</option>
+      <option value="hydrogen_tx">Hydrogen Transcript Pass (Markdown)</option>
+    </select>
+
+    <label class="field-lbl">Timestamp Period to Analyze (leave blank = Full lecture)</label>
+    <div id="pmPresetRow" class="chip-row">
+      <button type="button" class="chip" data-preset="full">Full</button>
+      <button type="button" class="chip" data-preset="00:00:00|01:00:00">0–1h</button>
+      <button type="button" class="chip" data-preset="01:00:00|02:00:00">1–2h</button>
+      <button type="button" class="chip" data-preset="02:00:00|03:00:00">2–3h</button>
+      <button type="button" class="chip" data-preset="00:00:00|00:45:00">0–45m</button>
+      <button type="button" class="chip primary" data-preset="next">+Next</button>
+    </div>
+
+    <div class="two-col" style="margin-top:8px">
+      <div>
+        <label class="field-lbl" for="pmStart" style="margin-top:0">Start (HH:MM:SS)</label>
+        <input type="text" id="pmStart" placeholder="00:00:00">
+      </div>
+      <div>
+        <label class="field-lbl" for="pmEnd" style="margin-top:0">End (HH:MM:SS)</label>
+        <input type="text" id="pmEnd" placeholder="01:00:00">
+      </div>
+    </div>
+
+    <div id="pmWindowInfo" class="info-strip">
+      <span id="pmWindowText">Full lecture</span>
+      <button id="pmJumpBtn" type="button" class="small hidden">Open @ Start</button>
+    </div>
+
+    <label id="pmClipZeroRow" class="row-lbl hidden">
+      <input type="checkbox" id="pmClipZero"> Trimmed audio clip starts at 00:00 (ask AI to add +Start offset)
+    </label>
+
+    <div id="pmPdfRow" class="hidden">
+      <label class="field-lbl" for="pmPdfHint">Slide PDF Name / Page Range (optional)</label>
+      <input type="text" id="pmPdfHint" placeholder="e.g. Stroke_Slides.pdf (Slides 1-45)">
+    </div>
+
+    <label class="field-lbl" for="pmFocus">Optional Focus Note</label>
+    <input type="text" id="pmFocus" placeholder="e.g. Focus on acute drug dosing, cutoffs, and trials">
+
+    <div id="pmError" class="err-box hidden"></div>
+
+    <label class="field-lbl">Generated AI Studio Prompt</label>
+    <pre id="pmPreview" class="codebox" style="max-height:190px;overflow-y:auto"></pre>
+
+    <div class="btn-row" style="margin-top:11px">
+      <button id="pmCopyBtn" class="primary">Copy Prompt</button>
+      <button id="pmCopyOpenBtn" class="ok">Copy &amp; AI Studio</button>
+      <button id="pmGoImportBtn">Go to Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRMATION MODAL -->
 <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
   <div class="modal-card">
     <h3 id="confirmTitle">Remove Lecture?</h3>
@@ -319,6 +417,8 @@ th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--bord
 <script>
 let STATE = null;
 let pendingDeleteSid = '';
+let activePromptSid = '';
+let lastPromptResult = null;
 
 const DEFAULT_TOPICS = [
   ['stroke_vascular', 'Stroke & Vascular'],
@@ -338,6 +438,7 @@ const DEFAULT_TOPICS = [
 ];
 
 const EXPORT_OPTS_KEY = 'lectura_export_opts_v1';
+const PROMPT_PREFS_KEY = 'lectura_prompt_prefs_v1';
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -350,7 +451,7 @@ function toast(msg) {
   el.textContent = msg;
   el.style.display = 'block';
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2800);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3000);
 }
 
 function showTab(name, btn) {
@@ -412,6 +513,236 @@ function openUrl(url) {
   if (!res.ok) toast(res.error || 'Unable to open link');
 }
 
+function findManifestEntry(sid) {
+  if (!STATE || !STATE.manifest) return null;
+  return STATE.manifest.find(m => m.source_id === sid) || null;
+}
+
+function parseTsSec(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const parts = s.split(':');
+  if (parts.length !== 2 && parts.length !== 3) return null;
+  if (!parts.every(p => /^\d+$/.test(p))) return null;
+  if (parts.length === 2) {
+    const m = parseInt(parts[0], 10);
+    const sec = parseInt(parts[1], 10);
+    if (sec > 59) return null;
+    return m * 60 + sec;
+  }
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const sec = parseInt(parts[2], 10);
+  if (m > 59 || sec > 59) return null;
+  return h * 3600 + m * 60 + sec;
+}
+
+function fmtFullHms(totalSec) {
+  const clamped = Math.max(0, Math.floor(totalSec));
+  const h = Math.floor(clamped / 3600);
+  const m = Math.floor((clamped % 3600) / 60);
+  const s = clamped % 60;
+  return [h, m, s].map(n => String(n).padStart(2, '0')).join(':');
+}
+
+function loadPromptPrefs(sid) {
+  try {
+    const all = JSON.parse(localStorage.getItem(PROMPT_PREFS_KEY) || '{}');
+    return all[sid] || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function savePromptPrefs(sid) {
+  if (!sid) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(PROMPT_PREFS_KEY) || '{}');
+    all[sid] = {
+      mode: document.getElementById('pmMode').value,
+      startTs: document.getElementById('pmStart').value.trim(),
+      endTs: document.getElementById('pmEnd').value.trim(),
+      clipStartsAtZero: document.getElementById('pmClipZero').checked,
+      slidePdfHint: document.getElementById('pmPdfHint').value.trim(),
+      focusNote: document.getElementById('pmFocus').value.trim()
+    };
+    localStorage.setItem(PROMPT_PREFS_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+
+function openPromptModal(sid) {
+  const entry = findManifestEntry(sid);
+  if (!entry) return;
+  activePromptSid = sid;
+  const title = entry.label || entry.source_filename || entry.source_id;
+  document.getElementById('pmTitle').textContent = title;
+  document.getElementById('pmSubtitle').textContent = `${entry.source_id} • ${entry.source_kind} • ${entry.section_tag || 'general'}`;
+
+  updateDriveKindBanner(entry);
+
+  const saved = loadPromptPrefs(sid);
+  document.getElementById('pmMode').value = (saved && saved.mode) ? saved.mode : 'audio_only';
+  document.getElementById('pmStart').value = (saved && saved.startTs) ? saved.startTs : '';
+  document.getElementById('pmEnd').value = (saved && saved.endTs) ? saved.endTs : '';
+  document.getElementById('pmClipZero').checked = Boolean(saved && saved.clipStartsAtZero);
+  document.getElementById('pmPdfHint').value = (saved && saved.slidePdfHint) ? saved.slidePdfHint : '';
+  document.getElementById('pmFocus').value = (saved && saved.focusNote) ? saved.focusNote : '';
+
+  document.getElementById('promptModal').classList.remove('hidden');
+  refreshPromptPreview();
+}
+
+function updateDriveKindBanner(entry) {
+  const row = document.getElementById('pmDriveKindRow');
+  if (!entry || !entry.source_id.startsWith('gdrive_')) {
+    row.classList.add('hidden');
+    return;
+  }
+  row.classList.remove('hidden');
+  const isAudio = entry.source_kind === 'google_drive_audio';
+  document.getElementById('pmDriveKindLabel').textContent = isAudio ? 'Drive Audio (up to 3h)' : 'Drive Video';
+  document.getElementById('pmToggleDriveKindBtn').textContent = isAudio ? 'Switch to Video' : 'Switch to Audio';
+}
+
+function togglePromptDriveKind() {
+  const entry = findManifestEntry(activePromptSid);
+  if (!entry || !entry.source_id.startsWith('gdrive_')) return;
+  const nextKind = entry.source_kind === 'google_drive_audio' ? 'google_drive_video' : 'google_drive_audio';
+  const res = JSON.parse(AndroidBridge.setSourceKind(entry.source_id, nextKind));
+  if (res.ok) {
+    toast('Updated media kind to ' + nextKind);
+    refreshState();
+    const updated = findManifestEntry(activePromptSid);
+    if (updated) {
+      document.getElementById('pmSubtitle').textContent = `${updated.source_id} • ${updated.source_kind} • ${updated.section_tag || 'general'}`;
+      updateDriveKindBanner(updated);
+    }
+    refreshPromptPreview();
+  } else {
+    toast(res.error || 'Could not update media kind');
+  }
+}
+
+function closePromptModal() {
+  activePromptSid = '';
+  lastPromptResult = null;
+  document.getElementById('promptModal').classList.add('hidden');
+}
+
+function applyWindowPreset(preset) {
+  const startEl = document.getElementById('pmStart');
+  const endEl = document.getElementById('pmEnd');
+  if (preset === 'full') {
+    startEl.value = '';
+    endEl.value = '';
+  } else if (preset === 'next') {
+    const s = parseTsSec(startEl.value);
+    const e = parseTsSec(endEl.value);
+    if (s !== null && e !== null && e > s) {
+      const span = e - s;
+      startEl.value = fmtFullHms(e);
+      endEl.value = fmtFullHms(e + span);
+    } else if (e !== null && e > 0) {
+      startEl.value = fmtFullHms(e);
+      endEl.value = fmtFullHms(e + e);
+    } else if (s !== null) {
+      startEl.value = fmtFullHms(s + 3600);
+      endEl.value = fmtFullHms(s + 7200);
+    } else {
+      startEl.value = '00:00:00';
+      endEl.value = '01:00:00';
+    }
+  } else if (preset.includes('|')) {
+    const [a, b] = preset.split('|');
+    startEl.value = a;
+    endEl.value = b;
+  }
+  refreshPromptPreview();
+}
+
+function refreshPromptPreview() {
+  if (!activePromptSid) return;
+  const mode = document.getElementById('pmMode').value;
+  const startTs = document.getElementById('pmStart').value.trim();
+  const endTs = document.getElementById('pmEnd').value.trim();
+  const clipZero = document.getElementById('pmClipZero').checked;
+  const slidePdfHint = document.getElementById('pmPdfHint').value.trim();
+  const focusNote = document.getElementById('pmFocus').value.trim();
+
+  document.getElementById('pmPdfRow').classList.toggle('hidden', mode !== 'audio_pdf' && mode !== 'hydrogen_tx');
+  const startSec = parseTsSec(startTs);
+  document.getElementById('pmClipZeroRow').classList.toggle('hidden', !(startSec !== null && startSec > 0));
+
+  const payload = {
+    sourceId: activePromptSid,
+    mode: mode,
+    startTs: startTs,
+    endTs: endTs,
+    clipStartsAtZero: clipZero,
+    slidePdfHint: slidePdfHint,
+    focusNote: focusNote
+  };
+  const res = JSON.parse(AndroidBridge.buildCustomPrompt(JSON.stringify(payload)));
+  const errEl = document.getElementById('pmError');
+  const prevEl = document.getElementById('pmPreview');
+  const winTxt = document.getElementById('pmWindowText');
+  const jumpBtn = document.getElementById('pmJumpBtn');
+
+  if (!res.ok) {
+    lastPromptResult = null;
+    errEl.textContent = res.error || 'Invalid timestamp period';
+    errEl.classList.remove('hidden');
+    prevEl.textContent = '';
+    winTxt.textContent = 'Fix timestamp format (use MM:SS or HH:MM:SS)';
+    jumpBtn.classList.add('hidden');
+    return;
+  }
+
+  lastPromptResult = res;
+  errEl.classList.add('hidden');
+  prevEl.textContent = res.prompt || '';
+
+  const rangeLabel = res.startLabel && res.endLabel
+    ? `${res.startLabel} → ${res.endLabel} (${res.windowMinutes} min)`
+    : (res.startLabel ? `${res.startLabel} → End` : 'Full lecture');
+  const yieldLabel = res.isTranscriptMode
+    ? 'Hydrogen Markdown Transcript'
+    : `Target: ${res.suggestedClozes} clozes, ${res.suggestedVignettes} vignettes`;
+  winTxt.textContent = `${rangeLabel} • ${yieldLabel}`;
+
+  if (res.jumpUrl && res.startSec && res.startSec > 0) {
+    jumpBtn.textContent = `Open @ ${res.startLabel}`;
+    jumpBtn.dataset.url = res.jumpUrl;
+    jumpBtn.classList.remove('hidden');
+  } else {
+    jumpBtn.classList.add('hidden');
+  }
+
+  savePromptPrefs(activePromptSid);
+}
+
+function copyModalPrompt(andOpenStudio) {
+  if (!lastPromptResult || !lastPromptResult.prompt) {
+    toast('Fix timestamp range before copying prompt');
+    return;
+  }
+  savePromptPrefs(activePromptSid);
+  AndroidBridge.writeClipboard(lastPromptResult.prompt);
+  if (andOpenStudio) {
+    toast('Prompt copied — opening AI Studio');
+    openUrl('https://aistudio.google.com');
+  } else {
+    toast('Copied tailored audio/timestamp prompt');
+  }
+}
+
+function goImportFromModal() {
+  const sid = activePromptSid;
+  const isTx = Boolean(lastPromptResult && lastPromptResult.isTranscriptMode);
+  closePromptModal();
+  openImportFor(sid, isTx);
+}
+
 function populateTopicSelects(extraTopicSlugs) {
   const ingestSel = document.getElementById('ingestTopic');
   if (ingestSel.options.length === 0) {
@@ -458,6 +789,21 @@ function restoreExportOptions() {
       if (typeof d[id] === 'boolean') document.getElementById(id).checked = d[id];
     });
   } catch (e) {}
+}
+
+function syncImportModeUi() {
+  const isTx = document.getElementById('impIsTranscript').checked;
+  const sid = document.getElementById('impSourceId').value;
+  const entry = findManifestEntry(sid);
+  document.getElementById('impMergeLabel').textContent = isTx
+    ? 'Append to existing transcript (strip duplicate header)'
+    : 'Merge into existing pack (append timestamp segment)';
+  document.getElementById('impShiftRow').classList.toggle('hidden', isTx);
+  if (entry) {
+    document.getElementById('impMerge').checked = isTx
+      ? Boolean(entry.has_transcript)
+      : Boolean((entry.cached_clozes || 0) > 0 || (entry.cached_vignettes || 0) > 0);
+  }
 }
 
 function showSafWarnings(warnings) {
@@ -540,16 +886,22 @@ function renderAll() {
         ? `<button class="small bad" data-action="copy-repair" data-sid="${esc(m.source_id)}">Copy Repair Prompt</button>` : '';
       const urlBtn = m.canonical_url
         ? `<button class="small" data-action="open-url" data-url="${esc(m.canonical_url)}">Open Link</button>` : '';
+      const statsBits = [];
+      if (m.cached_clozes > 0) statsBits.push(`${m.cached_clozes} clozes`);
+      if (m.cached_vignettes > 0) statsBits.push(`${m.cached_vignettes} vignettes`);
+      if (m.has_transcript) statsBits.push('Transcript saved');
+      const statsLine = statsBits.length > 0
+        ? `<div class="muted" style="margin-top:3px">Saved: ${esc(statsBits.join(' • '))}</div>` : '';
       return `<div class="card" style="margin-bottom:8px;padding:10px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
           <strong>#${m.playlist_index} ${esc(title)}</strong>
           <span><span class="pill ${esc(m.status)}">${esc(m.status)}</span>${vrPill}</span>
         </div>
         <div class="muted" style="margin-top:3px"><code>${esc(m.source_id)}</code> • ${esc(m.source_kind)} • ${esc(m.section_tag || 'general')}</div>
-        ${vrNote}${errBlock}
+        ${statsLine}${vrNote}${errBlock}
         <div class="btn-row">
-          <button class="small primary" data-action="copy-stub" data-sid="${esc(m.source_id)}">Copy Prompt</button>
-          <button class="small" data-action="open-import" data-sid="${esc(m.source_id)}">Import JSON</button>
+          <button class="small primary" data-action="open-prompt" data-sid="${esc(m.source_id)}">Audio / Prompt</button>
+          <button class="small" data-action="open-import" data-sid="${esc(m.source_id)}">Import</button>
           ${repairBtn}${urlBtn}
           <button class="small" data-action="open-url" data-url="https://aistudio.google.com">AI Studio</button>
           <button class="small bad" data-action="delete-entry" data-sid="${esc(m.source_id)}" data-title="${esc(title)}">Del</button>
@@ -665,23 +1017,14 @@ function renderAll() {
 function doIngest() {
   const txt = document.getElementById('ingestInput').value;
   const topic = document.getElementById('ingestTopic').value;
-  const res = JSON.parse(AndroidBridge.ingestText(txt, topic));
+  const driveKind = document.getElementById('ingestDriveKind').value;
+  const res = JSON.parse(AndroidBridge.ingestText(txt, topic, driveKind));
   if (res.ok) {
     document.getElementById('ingestInput').value = '';
     toast('Added ' + (res.added || []).length + ', updated ' + (res.updated || []).length);
     refreshState();
   } else {
     toast('Error: ' + res.error);
-  }
-}
-
-function copyStub(sid) {
-  const res = JSON.parse(AndroidBridge.buildPromptStub(sid));
-  if (res.ok && res.prompt) {
-    AndroidBridge.writeClipboard(res.prompt);
-    toast('Copied metadata prompt for ' + sid);
-  } else {
-    toast(res.error || 'No metadata prompt available');
   }
 }
 
@@ -695,8 +1038,12 @@ function copyRepairPromptFor(sid) {
   }
 }
 
-function openImportFor(sid) {
+function openImportFor(sid, asTranscript) {
   document.getElementById('impSourceId').value = sid;
+  if (typeof asTranscript === 'boolean') {
+    document.getElementById('impIsTranscript').checked = asTranscript;
+  }
+  syncImportModeUi();
   showTab('import', document.querySelectorAll('nav.bottom button')[1]);
 }
 
@@ -705,26 +1052,33 @@ function doImport() {
   const engineTag = document.getElementById('impEngine').value;
   const raw = document.getElementById('impPayload').value;
   const isTx = document.getElementById('impIsTranscript').checked;
+  const mergeExisting = document.getElementById('impMerge').checked;
+  const shiftTs = document.getElementById('impShift').value.trim();
 
   if (isTx) {
     if (!sid) { toast('Select Target Lecture for transcript import'); return; }
-    const res = JSON.parse(AndroidBridge.importTranscript(sid, raw));
+    const res = JSON.parse(AndroidBridge.importTranscript(sid, raw, mergeExisting));
     if (res.ok) {
       document.getElementById('impPayload').value = '';
-      toast('Saved transcript for ' + sid);
+      toast((res.appended ? 'Appended' : 'Saved') + ' transcript for ' + sid);
       refreshState();
+      syncImportModeUi();
     } else {
       toast('Error: ' + res.error);
     }
     return;
   }
 
-  const res = JSON.parse(AndroidBridge.importPack(raw, sid, engineTag));
+  const res = JSON.parse(AndroidBridge.importPack(raw, sid, engineTag, mergeExisting, shiftTs));
   if (res.ok) {
     document.getElementById('repairBox').classList.add('hidden');
     document.getElementById('impPayload').value = '';
-    toast('Validated ' + res.sourceId + ' (' + res.quarantineCount + ' quarantined)');
+    document.getElementById('impShift').value = '';
+    const verb = res.merged ? 'Merged' : 'Validated';
+    const shiftMsg = res.shiftedBySec > 0 ? ` (+${fmtFullHms(res.shiftedBySec)} shifted)` : '';
+    toast(`${verb} ${res.sourceId}${shiftMsg}: ${res.totalClozes} clozes, ${res.quarantineCount} quarantined`);
     refreshState();
+    syncImportModeUi();
   } else {
     document.getElementById('repairBox').classList.remove('hidden');
     document.getElementById('repairErr').textContent = res.error || 'Validation failed';
@@ -855,11 +1209,14 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById(id).addEventListener('change', saveExportOptions);
   });
 
+  document.getElementById('impSourceId').addEventListener('change', syncImportModeUi);
+  document.getElementById('impIsTranscript').addEventListener('change', syncImportModeUi);
+
   document.getElementById('queueList').addEventListener('click', ev => {
     const btn = ev.target.closest('button[data-action]');
     if (!btn) return;
     const action = btn.dataset.action;
-    if (action === 'copy-stub') copyStub(btn.dataset.sid || '');
+    if (action === 'open-prompt') openPromptModal(btn.dataset.sid || '');
     else if (action === 'open-import') openImportFor(btn.dataset.sid || '');
     else if (action === 'copy-repair') copyRepairPromptFor(btn.dataset.sid || '');
     else if (action === 'open-url') openUrl(btn.dataset.url || '');
@@ -889,6 +1246,33 @@ document.addEventListener('DOMContentLoaded', () => {
     shareRelFile(btn.dataset.path || '', btn.dataset.mime || '');
   });
 
+  // Prompt builder modal events
+  document.getElementById('pmCloseBtn').addEventListener('click', closePromptModal);
+  document.getElementById('promptModal').addEventListener('click', ev => {
+    if (ev.target.id === 'promptModal') closePromptModal();
+  });
+  document.getElementById('pmToggleDriveKindBtn').addEventListener('click', togglePromptDriveKind);
+  document.getElementById('pmPresetRow').addEventListener('click', ev => {
+    const btn = ev.target.closest('button[data-preset]');
+    if (!btn) return;
+    applyWindowPreset(btn.dataset.preset || 'full');
+  });
+  ['pmMode', 'pmStart', 'pmEnd', 'pmClipZero', 'pmPdfHint', 'pmFocus'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('change', refreshPromptPreview);
+    if (el.tagName === 'INPUT' && el.type === 'text') {
+      el.addEventListener('input', refreshPromptPreview);
+    }
+  });
+  document.getElementById('pmJumpBtn').addEventListener('click', ev => {
+    const url = ev.currentTarget.dataset.url || '';
+    if (url) openUrl(url);
+  });
+  document.getElementById('pmCopyBtn').addEventListener('click', () => copyModalPrompt(false));
+  document.getElementById('pmCopyOpenBtn').addEventListener('click', () => copyModalPrompt(true));
+  document.getElementById('pmGoImportBtn').addEventListener('click', goImportFromModal);
+
+  // Delete confirmation modal events
   document.getElementById('confirmCancelBtn').addEventListener('click', closeDeleteModal);
   document.getElementById('confirmOkBtn').addEventListener('click', confirmDelete);
   document.getElementById('confirmModal').addEventListener('click', ev => {

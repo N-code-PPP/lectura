@@ -38,7 +38,8 @@ Install **Lectura (`com.lectura.app`, Android 8.0+ / API 26–35)** directly on 
   bash android/build_apk.sh   # outputs signed android/build/lectura-android.apk
   ```
 - **Share Sheet ingest:** Share any YouTube or Google Drive lecture link from YouTube/Drive/Chrome straight into **Lectura** (`ACTION_SEND`).
-- **Offline full compiler in Kotlin/Java core ([`android/`](android/)):**
+- **Audio-First & Timestamp Period Prompt Builder:** Pick an extraction mode (`Audio Only`, `Audio + Slide PDF`, `YouTube Low-Res`, or `Hydrogen Transcript`), choose a start–end timestamp period (or 1-tap `Full` / `0–1h` / `1–2h` / `2–3h` / `0–45m` / `+Next` presets) with YouTube `@ Start` jump links, generate a tailored AI Studio prompt, and merge multi-segment imports (with optional `+HH:MM:SS` timestamp shift for trimmed audio clips).
+- **Offline full compiler in Java core ([`android/`](android/)):**
   - Generates identical 5-kind SHA-256 GUIDs, single-pass RemNote exports, 6-col Anki CSVs, Obsidian vault notes, word-capped NotebookLM bundles, Clinical Conflicts detection, and offline `dashboard.html` (verified by cross-language parity tests in `tests/test_android_parity.py`).
   - Bundles all 8 `studio_kit/` files (`lecture-extractor.zip`, `lecture-transcriber.zip`, `neon_schema_inlined.json`, prompts, `DriveAutomation.gs`) inside the APK for 1-tap share or save.
   - Supports Android **Storage Access Framework (SAF)** folder linking (`Choose Folder`) for two-way sync with **FolderSync / DriveSync / Syncthing / Obsidian Mobile**.

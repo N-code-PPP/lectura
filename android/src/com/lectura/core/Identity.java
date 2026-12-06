@@ -569,6 +569,27 @@ public final class Identity {
         return String.format(Locale.US, "%02d:%02d", mins, secs);
     }
 
+    public static String formatTimestampHms(int seconds) {
+        int clamped = Math.max(0, seconds);
+        int hours = clamped / 3600;
+        int rem = clamped % 3600;
+        int mins = rem / 60;
+        int secs = rem % 60;
+        if (hours > 0) {
+            return String.format(Locale.US, "%02d:%02d:%02d", hours, mins, secs);
+        }
+        return String.format(Locale.US, "%02d:%02d", mins, secs);
+    }
+
+    public static String formatTimestampFullHms(int seconds) {
+        int clamped = Math.max(0, seconds);
+        int hours = clamped / 3600;
+        int rem = clamped % 3600;
+        int mins = rem / 60;
+        int secs = rem % 60;
+        return String.format(Locale.US, "%02d:%02d:%02d", hours, mins, secs);
+    }
+
     public static List<String> sanitizeItemTags(List<String> tags) {
         List<String> cleaned = new ArrayList<>();
         Set<String> seen = new HashSet<>();
